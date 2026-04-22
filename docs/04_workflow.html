@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>워크플로우 — 멀티에이전트 하네스</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--chief:#7c3aed;--cl:#ede9fe;--research:#2563eb;--rl:#dbeafe;--dev:#16a34a;--dl:#dcfce7;--auto:#d97706;--al:#fef3c7;--nlm:#0891b2;--nlml:#cffafe;--bg:#f8fafc;--card:#fff;--text:#1e293b;--sub:#64748b;--border:#e2e8f0;--code:#1e293b}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
+a{color:inherit;text-decoration:none}
+.nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:0 2rem}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+.nav-brand{font-weight:700;font-size:1.05rem;color:var(--chief)}
+.nav-links{display:flex;gap:.2rem}
+.nav-links a{padding:.4rem .8rem;border-radius:6px;font-size:.875rem;font-weight:500;color:var(--sub);transition:all .2s}
+.nav-links a:hover{background:#f1f5f9;color:var(--text)}
+.nav-links a.active{background:var(--cl);color:var(--chief)}
+.ph{background:linear-gradient(135deg,var(--nlm),var(--research));color:#fff;padding:3rem 2rem;text-align:center}
+.ph h1{font-size:2rem;font-weight:700;margin-bottom:.4rem}
+.ph p{opacity:.85;font-size:1rem}
+.sec{padding:3rem 2rem}
+.inner{max-width:1200px;margin:0 auto}
+/* SCENARIO TABS */
+.stabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:2rem}
+.stab{padding:.75rem 1.25rem;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--sub);border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s}
+.stab:hover{color:var(--text)}
+.stab.active{color:var(--chief);border-bottom-color:var(--chief)}
+.spanel{display:none}.spanel.active{display:block}
+/* INPUT BOX */
+.input-box{background:var(--code);border-radius:10px;padding:1.1rem 1.25rem;margin-bottom:1.75rem}
+.input-label{font-size:.75rem;color:#64748b;font-family:'JetBrains Mono',monospace;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.06em}
+.input-text{color:#e2e8f0;font-size:.9rem;line-height:1.65}
+/* TIMELINE / STEPPER */
+.stepper{position:relative;padding-left:2.5rem}
+.stepper::before{content:'';position:absolute;left:.9rem;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--chief),var(--research),var(--nlm),var(--dev),#94a3b8)}
+.step{position:relative;margin-bottom:1.5rem}
+.step-dot{position:absolute;left:-1.6rem;top:.3rem;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;border:2px solid #fff;box-shadow:0 0 0 2px currentColor}
+.step-content{background:var(--card);border-radius:10px;border:1px solid var(--border);padding:1.1rem 1.25rem;cursor:pointer;transition:all .2s}
+.step-content:hover{box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.step-header{display:flex;align-items:center;gap:.75rem}
+.step-ph{font-size:.72rem;font-weight:700;padding:.15rem .5rem;border-radius:4px}
+.step-title{font-weight:700;font-size:.95rem}
+.step-detail{margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border);font-size:.85rem;line-height:1.75;display:none}
+.step-content.open .step-detail{display:block}
+.chevron{margin-left:auto;color:var(--sub);transition:transform .2s}
+.step-content.open .chevron{transform:rotate(180deg)}
+/* RESULT BOX */
+.result-box{background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:1.1rem 1.25rem;margin-top:.75rem}
+.result-title{font-weight:700;color:var(--dev);margin-bottom:.5rem;font-size:.9rem}
+.result-item{display:flex;align-items:flex-start;gap:.4rem;font-size:.85rem;margin:.25rem 0}
+.result-item::before{content:'✅';flex-shrink:0}
+/* NLM PIPELINE */
+.nlm-phases{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:1.25rem 0}
+@media(max-width:768px){.nlm-phases{grid-template-columns:repeat(2,1fr)}}
+.nlm-ph{border-radius:10px;padding:1.1rem;cursor:pointer;transition:all .2s;border:2px solid transparent}
+.nlm-ph:hover,.nlm-ph.open{border-color:var(--nlm);box-shadow:0 4px 14px rgba(8,145,178,.15)}
+.nlm-ph-num{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;margin-bottom:.5rem;background:var(--nlm);color:#fff}
+.nlm-ph-name{font-weight:700;font-size:.875rem;margin-bottom:.25rem;color:var(--nlm)}
+.nlm-ph-sub{font-size:.78rem;color:var(--sub)}
+.nlm-detail{display:none;grid-column:1/-1;background:var(--nlml);border-radius:10px;padding:1.1rem 1.25rem;border:1px solid #67e8f9}
+.nlm-detail.visible{display:block}
+/* CODE BLOCK */
+.cb-wrap{position:relative;margin:.75rem 0}
+.cb-block{background:var(--code);color:#e2e8f0;border-radius:8px;padding:.9rem 1.1rem;font-family:'JetBrains Mono',monospace;font-size:.8rem;line-height:1.75;overflow-x:auto}
+.cb-copy{position:absolute;top:.5rem;right:.6rem;padding:.22rem .6rem;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:1px solid #334155;background:#1e293b;color:#94a3b8}
+.cb-copy:hover{background:#334155;color:#e2e8f0}
+.prompt{color:#22d3ee}.out{color:#94a3b8}.hl{color:#a5f3fc}
+/* TWO-COL */
+.tcol{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+@media(max-width:768px){.tcol{grid-template-columns:1fr}}
+/* QUICK COMPARE */
+.compare-table{width:100%;border-collapse:collapse;font-size:.875rem;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--border)}
+.compare-table th{background:#f8fafc;padding:.75rem 1rem;text-align:left;font-weight:600;font-size:.8rem;color:var(--sub)}
+.compare-table td{padding:.7rem 1rem;border-top:1px solid var(--border)}
+.compare-table tr:hover td{background:#f8fafc}
+.badge{padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600}
+.bc{background:var(--cl);color:var(--chief)}.br{background:var(--rl);color:var(--research)}.bd{background:var(--dl);color:var(--dev)}.ba{background:var(--al);color:var(--auto)}
+footer{text-align:center;padding:1.75rem;color:var(--sub);font-size:.82rem;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">🤖 Harness Portable</div>
+    <div class="nav-links">
+      <a href="index.html">홈</a>
+      <a href="01_architecture.html">아키텍처</a>
+      <a href="02_install.html">설치 가이드</a>
+      <a href="03_reference.html">레퍼런스</a>
+      <a href="04_workflow.html" class="active">워크플로우</a>
+    </div>
+  </div>
+</nav>
+
+<div class="ph">
+  <h1>▶ 워크플로우 시나리오</h1>
+  <p>실제 요청이 하네스를 통해 어떻게 처리되는지 단계별로 확인하세요</p>
+</div>
+
+<section class="sec">
+  <div class="inner">
+
+    <!-- SCENARIO TABS -->
+    <div class="stabs">
+      <div class="stab active" onclick="switchTab(0)">🔬+💻 연구+구현 통합</div>
+      <div class="stab" onclick="switchTab(1)">🔬 순수 연구</div>
+      <div class="stab" onclick="switchTab(2)">💻 순수 구현</div>
+    </div>
+
+    <!-- SCENARIO 1: 연구+구현 -->
+    <div class="spanel active" id="sp0">
+      <div class="input-box">
+        <div class="input-label">사용자 입력 예시</div>
+        <div class="input-text">"음성 딥페이크를 탐지하는 AASIST 기반 baseline 모델을 만들어줘.<br>ASVspoof 2019 LA 데이터를 사용하고, EER 5% 이하를 목표로 해줘."</div>
+      </div>
+
+      <div class="stepper">
+        <!-- Phase 0 -->
+        <div class="step">
+          <div class="step-dot" style="background:var(--chief);color:#fff">0</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:var(--cl);color:var(--chief)">Phase 0</span>
+              <span class="step-title">컨텍스트 확인</span>
+              <span class="badge bc">Chief</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail">
+              <ul style="padding-left:1.2rem;line-height:2">
+                <li>global_specs/handoffs/ → 비어있음 → 신규 작업 판단</li>
+                <li>task_slug 결정: <code style="font-family:'JetBrains Mono',monospace">audio_deepfake_baseline</code></li>
+                <li>global_specs/logs/dashboard.md에 작업 등록</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 1 -->
+        <div class="step">
+          <div class="step-dot" style="background:#7c3aed;color:#fff">1</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:#f3e8ff;color:#7c3aed">Phase 1</span>
+              <span class="step-title">요구사항 번역</span>
+              <span class="badge bc">Chief</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail">
+              <div class="tcol">
+                <div style="background:var(--rl);border-radius:8px;padding:.9rem;font-size:.85rem">
+                  <strong style="color:var(--research)">📋 실험 목표 (→ Research Team)</strong>
+                  <ul style="padding-left:1rem;margin-top:.4rem;line-height:1.9">
+                    <li>모델: AASIST 기반 탐지 모델</li>
+                    <li>데이터: ASVspoof 2019 LA</li>
+                    <li>성공 기준: EER ≤ 5%</li>
+                    <li>비교 baseline: LFCC+GMM, RawNet2</li>
+                  </ul>
+                </div>
+                <div style="background:var(--dl);border-radius:8px;padding:.9rem;font-size:.85rem">
+                  <strong style="color:var(--dev)">⚙️ 소프트웨어 요구사항 (→ Dev Team)</strong>
+                  <ul style="padding-left:1rem;margin-top:.4rem;line-height:1.9">
+                    <li>입력: wav 파일 (16kHz mono)</li>
+                    <li>출력: JSON {score: float, label: string}</li>
+                    <li>의존성: torch, librosa, torchaudio</li>
+                    <li>테스트: ASVspoof eval set EER 계산</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 2 -->
+        <div class="step">
+          <div class="step-dot" style="background:var(--research);color:#fff">2</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:var(--rl);color:var(--research)">Phase 2</span>
+              <span class="step-title">Research Team 실행</span>
+              <span class="badge br">4인 팀</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;font-size:.85rem">
+                <div style="background:#f8fafc;border-radius:8px;padding:.9rem;border:1px solid var(--border)">
+                  <strong>📖 Researcher</strong>
+                  <ul style="padding-left:1rem;margin-top:.35rem;line-height:1.9">
+                    <li>NotebookLM으로 AASIST, RawNet2, wav2vec2 논문 딥 분석</li>
+                    <li>arXiv 논문 소스 추가 + 딥 리서치 실행</li>
+                    <li>sota_review.md 작성 ([NLM-VERIFIED] 태그 포함)</li>
+                  </ul>
+                </div>
+                <div style="background:#f8fafc;border-radius:8px;padding:.9rem;border:1px solid var(--border)">
+                  <strong>🧪 Research Asst.</strong>
+                  <ul style="padding-left:1rem;margin-top:.35rem;line-height:1.9">
+                    <li>ASVspoof 2019 LA 데이터 가용성 확인</li>
+                    <li>16kHz 모노 포맷 호환성 검토</li>
+                    <li>단일 GPU (11GB)에서 학습 가능 확인</li>
+                  </ul>
+                </div>
+                <div style="background:#f8fafc;border-radius:8px;padding:.9rem;border:1px solid var(--border)">
+                  <strong>🎯 Research Lead</strong>
+                  <ul style="padding-left:1rem;margin-top:.35rem;line-height:1.9">
+                    <li>AASIST-L 최종 선택 (EER 2.3% 기준)</li>
+                    <li>Clerk에게 시각화 지시</li>
+                    <li>handoffs/audio_deepfake_baseline.json 작성</li>
+                  </ul>
+                </div>
+                <div style="background:#f8fafc;border-radius:8px;padding:.9rem;border:1px solid var(--border)">
+                  <strong>✏️ Clerk</strong>
+                  <ul style="padding-left:1rem;margin-top:.35rem;line-height:1.9">
+                    <li>비교표, 파이프라인 다이어그램 작성</li>
+                    <li>summary.md (Dev Team용 1페이지 요약)</li>
+                    <li>comparison_table.md (5개 모델 EER 비교)</li>
+                  </ul>
+                </div>
+              </div>
+              <div style="margin-top:.75rem;padding:.75rem;background:var(--rl);border-radius:8px;font-size:.82rem">
+                <strong>산출물:</strong> research_outputs/audio_deepfake_baseline/ — 총 7개 md 파일 생성
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 3 -->
+        <div class="step">
+          <div class="step-dot" style="background:#0891b2;color:#fff">3</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:#cffafe;color:#0891b2">Phase 3</span>
+              <span class="step-title">핸드오프 검증</span>
+              <span class="badge bc">Chief</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail">
+              <ul style="padding-left:1.2rem;line-height:2;font-size:.85rem">
+                <li>handoffs/audio_deepfake_baseline.json 스키마 검증 통과</li>
+                <li>research_logic_path → 05_summary.md 파일 존재 확인 ✅</li>
+                <li>required_dependencies: ["torch","librosa","torchaudio"] ✅</li>
+                <li>expected_io: wav 입력 + JSON 출력 구체적 명시 ✅</li>
+                <li>TeamDelete("research-team") → Dev Team 기동 준비</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 4 -->
+        <div class="step">
+          <div class="step-dot" style="background:var(--dev);color:#fff">4</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:var(--dl);color:var(--dev)">Phase 4</span>
+              <span class="step-title">Dev Team 실행</span>
+              <span class="badge bd">3인 팀</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail">
+              <div style="font-size:.85rem">
+                <div style="display:flex;gap:.5rem;align-items:center;padding:.7rem;background:#f8fafc;border-radius:7px;margin:.3rem 0;border:1px solid var(--border)">
+                  <span>🔍</span><strong>Analyzer</strong>
+                  <span style="color:var(--sub)">→ 01_analyzer_analysis.md: 기존 코드베이스 없음, 신규 구현 필요, AASIST 공식 구현 참조 권고</span>
+                </div>
+                <div style="display:flex;gap:.5rem;align-items:center;padding:.7rem;background:#f8fafc;border-radius:7px;margin:.3rem 0;border:1px solid var(--border)">
+                  <span>⚙️</span><strong>Developer</strong>
+                  <span style="color:var(--sub)">→ models/aasist.py, train.py, eval.py, inference.py 작성 + 02_developer_summary.md</span>
+                </div>
+                <div style="display:flex;gap:.5rem;align-items:center;padding:.7rem;background:#f8fafc;border-radius:7px;margin:.3rem 0;border:1px solid var(--border)">
+                  <span>✅</span><strong>Reviewer</strong>
+                  <span style="color:var(--sub)">→ 03_reviewer_report.md: BLOCKER 없음 → APPROVED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 5 -->
+        <div class="step">
+          <div class="step-dot" style="background:#64748b;color:#fff">5</div>
+          <div class="step-content">
+            <div class="step-header">
+              <span class="step-ph" style="background:#f1f5f9;color:#64748b">Phase 5</span>
+              <span class="step-title">통합 보고</span>
+              <span class="badge bc">Chief</span>
+            </div>
+            <div class="result-box" style="margin-top:.75rem">
+              <div class="result-title">최종 보고 (사용자에게)</div>
+              <div class="result-item">연구 결론: AASIST-L이 EER 2.3%로 최적 선택 (ASVspoof 2019 LA 기준)</div>
+              <div class="result-item">구현 완료: models/aasist.py, train.py, eval.py, inference.py</div>
+              <div class="result-item">Reviewer 판정: APPROVED — BLOCKER 없음</div>
+              <div class="result-item">산출물: research_outputs/audio_deepfake_baseline/ + dev_workspace/</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- sp0 -->
+
+    <!-- SCENARIO 2: 순수 연구 -->
+    <div class="spanel" id="sp1">
+      <div class="input-box">
+        <div class="input-label">사용자 입력 예시</div>
+        <div class="input-text">"최근 2년간 anti-spoofing 분야의 SOTA를 정리해줘. 특히 self-supervised 기반 접근법에 집중해서."</div>
+      </div>
+
+      <div class="stepper">
+        <div class="step">
+          <div class="step-dot" style="background:var(--research);color:#fff">→</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="badge br">research-team 스킬 직접 호출</span>
+              <span class="step-title">Chief Phase 2~3 건너뜀</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail">Chief가 "구현 요소 없음" 판단 → research-team 스킬을 직접 기동</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-dot" style="background:#60a5fa;color:#fff">R</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:var(--rl);color:var(--research)">Researcher</span>
+              <span class="step-title">NotebookLM 딥 리서치</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail" style="font-size:.85rem">
+              <ol style="padding-left:1.2rem;line-height:2">
+                <li>WebSearch로 후보 논문 20개 수집 (arXiv ID 포함)</li>
+                <li>nlm notebook create + 논문 소스 추가</li>
+                <li>nlm research start (deep mode) — 자동 확장 탐색</li>
+                <li>Briefing Doc + Study Guide 생성</li>
+                <li>Q&A 루프: 불명확한 수식·개념 즉시 질의</li>
+                <li>sota_review.md 작성 ([NLM-VERIFIED] 태그)</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-dot" style="background:#818cf8;color:#fff">A</div>
+          <div class="step-content" onclick="this.classList.toggle('open')">
+            <div class="step-header">
+              <span class="step-ph" style="background:#e0e7ff;color:#4f46e5">Research Asst.</span>
+              <span class="step-title">실험 가능성 평가</span>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="step-detail" style="font-size:.85rem">
+              각 SOTA 방법론에 대해: 데이터 요구사항, GPU 메모리, 재현 가능 여부를 feasibility_report.md에 기록
+            </div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-dot" style="background:#0891b2;color:#fff">C</div>
+          <div class="step-content">
+            <div class="step-header">
+              <span class="step-ph" style="background:#cffafe;color:#0891b2">Clerk</span>
+              <span class="step-title">최종 산출물 정리</span>
+            </div>
+            <div style="margin-top:.75rem;display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;font-size:.82rem">
+              <div style="background:#f8fafc;border-radius:6px;padding:.6rem .8rem;border:1px solid var(--border)">📄 01_sota_review.md — 논문 요약 20개</div>
+              <div style="background:#f8fafc;border-radius:6px;padding:.6rem .8rem;border:1px solid var(--border)">📄 02_feasibility_report.md — 실험 가능성</div>
+              <div style="background:#f8fafc;border-radius:6px;padding:.6rem .8rem;border:1px solid var(--border)">📄 03_experiment_design.md — 추천 실험 3개</div>
+              <div style="background:#f8fafc;border-radius:6px;padding:.6rem .8rem;border:1px solid var(--border)">📄 05_summary.md — 1페이지 요약</div>
+              <div style="background:#f8fafc;border-radius:6px;padding:.6rem .8rem;border:1px solid var(--border)">📄 07_comparison_table.md — 모델별 EER 비교</div>
+              <div style="background:var(--nlml);border-radius:6px;padding:.6rem .8rem;border:1px solid #67e8f9">📚 nlm/ — NotebookLM 분석 결과</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- sp1 -->
+
+    <!-- SCENARIO 3: 순수 구현 -->
+    <div class="spanel" id="sp2">
+      <div class="input-box">
+        <div class="input-label">사용자 입력 예시</div>
+        <div class="input-text">"models/detector.py에 배치 추론 기능을 추가해줘.<br>입력: wav 파일 경로 리스트, 출력: 각 파일의 score와 label JSON"</div>
+      </div>
+
+      <div style="background:var(--cl);border-radius:10px;padding:.9rem 1.1rem;margin-bottom:1.5rem;font-size:.875rem;border:1px solid #c4b5fd">
+        <strong style="color:var(--chief)">💡 dev-orchestrator 직접 호출</strong><br>
+        Chief가 "연구 요소 없음" 판단 → dev-orchestrator 스킬을 직접 기동 (Phase 2~3 건너뜀)
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem">
+        <div style="background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.25rem;position:relative">
+          <div style="font-size:1.5rem;margin-bottom:.5rem">🔍</div>
+          <div style="font-weight:700;margin-bottom:.4rem">Analyzer</div>
+          <div style="font-size:.82rem;color:var(--sub);line-height:1.7">models/detector.py 현재 구조 파악, 단일 추론 로직 식별, 배치화 힌트 정리</div>
+          <div style="margin-top:.75rem;padding:.5rem .75rem;background:#f8fafc;border-radius:6px;font-size:.78rem;font-family:'JetBrains Mono',monospace">→ 01_analyzer_analysis.md</div>
+        </div>
+        <div style="background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.25rem">
+          <div style="font-size:1.5rem;margin-bottom:.5rem">⚙️</div>
+          <div style="font-weight:700;margin-bottom:.4rem">Developer</div>
+          <div style="font-size:.82rem;color:var(--sub);line-height:1.7">detect_batch(wav_paths) 함수 추가, DataLoader 적용, JSON 출력 포맷 구현</div>
+          <div style="margin-top:.75rem;padding:.5rem .75rem;background:#f8fafc;border-radius:6px;font-size:.78rem;font-family:'JetBrains Mono',monospace">→ 코드 변경 + 02_developer_summary.md</div>
+        </div>
+        <div style="background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.25rem">
+          <div style="font-size:1.5rem;margin-bottom:.5rem">✅</div>
+          <div style="font-weight:700;margin-bottom:.4rem">Reviewer</div>
+          <div style="font-size:.82rem;color:var(--sub);line-height:1.7">요구사항 충족 확인, 엣지케이스(빈 리스트, 파일 없음), 타입 안전성 검토</div>
+          <div style="margin-top:.75rem;padding:.5rem .75rem;background:var(--dl);border-radius:6px;font-size:.78rem;font-family:'JetBrains Mono',monospace">→ 03_reviewer_report.md: APPROVED</div>
+        </div>
+      </div>
+    </div><!-- sp2 -->
+
+  </div><!-- inner -->
+</section>
+
+<!-- NLM PIPELINE DETAIL -->
+<section class="sec" style="background:#f0f9ff;padding-top:0">
+  <div class="inner">
+    <h2 style="font-size:1.4rem;font-weight:700;margin-bottom:.35rem;color:var(--nlm)">📚 NotebookLM 리서치 파이프라인 상세</h2>
+    <p style="color:var(--sub);margin-bottom:1.5rem;font-size:.9rem">Researcher 에이전트가 논문 분석에 사용하는 4-Phase 파이프라인 — 클릭하면 상세 명령어를 확인합니다</p>
+
+    <div class="nlm-phases" id="nlm-phases">
+      <div class="nlm-ph" style="background:var(--nlml)" onclick="showNlmDetail(0)">
+        <div class="nlm-ph-num">1</div>
+        <div class="nlm-ph-name">INIT</div>
+        <div class="nlm-ph-sub">인증 확인<br>노트북 생성</div>
+      </div>
+      <div class="nlm-ph" style="background:var(--nlml)" onclick="showNlmDetail(1)">
+        <div class="nlm-ph-num">2</div>
+        <div class="nlm-ph-name">RESEARCH</div>
+        <div class="nlm-ph-sub">소스 추가<br>딥 리서치</div>
+      </div>
+      <div class="nlm-ph" style="background:var(--nlml)" onclick="showNlmDetail(2)">
+        <div class="nlm-ph-num">3</div>
+        <div class="nlm-ph-name">GENERATE</div>
+        <div class="nlm-ph-sub">Briefing Doc<br>Q&amp;A 루프</div>
+      </div>
+      <div class="nlm-ph" style="background:var(--nlml)" onclick="showNlmDetail(3)">
+        <div class="nlm-ph-num">4</div>
+        <div class="nlm-ph-name">EXPORT</div>
+        <div class="nlm-ph-sub">결과 저장<br>sota_review 반영</div>
+      </div>
+    </div>
+
+    <div class="nlm-detail" id="nd0">
+      <strong style="color:var(--nlm)">Phase 1: INIT — 인증 확인 및 노트북 생성</strong>
+      <div class="cb-wrap">
+        <div class="cb-copy" onclick="copyCode(this,'nd0c')">복사</div>
+        <div class="cb-block" id="nd0c"><span class="prompt">$</span> nlm auth status
+<span class="out"># 실패 시 → nlm login 실행</span>
+
+<span class="prompt">$</span> nlm notebook create "AASIST 관련 논문 분석"
+<span class="out">Created notebook: nb_xxxxxxxx</span>
+
+<span class="prompt">$</span> nlm alias set audio_deepfake nb_xxxxxxxx</div>
+      </div>
+    </div>
+    <div class="nlm-detail" id="nd1">
+      <strong style="color:var(--nlm)">Phase 2: RESEARCH — 소스 추가 및 딥 리서치</strong>
+      <div class="cb-wrap">
+        <div class="cb-copy" onclick="copyCode(this,'nd1c')">복사</div>
+        <div class="cb-block" id="nd1c"><span class="out"># 논문 소스 추가 (arXiv PDF URL)</span>
+<span class="prompt">$</span> nlm source add audio_deepfake --url "https://arxiv.org/pdf/2110.01200" --wait
+<span class="prompt">$</span> nlm source add audio_deepfake --url "https://arxiv.org/pdf/2204.00770" --wait
+
+<span class="out"># 딥 리서치 (자동 소스 확장)</span>
+<span class="prompt">$</span> nlm research start "AASIST anti-spoofing architecture" \
+    --notebook-id audio_deepfake --mode deep --auto-import
+<span class="prompt">$</span> nlm research start "self-supervised speech anti-spoofing 2024" \
+    --notebook-id audio_deepfake --mode deep --auto-import</div>
+      </div>
+    </div>
+    <div class="nlm-detail" id="nd2">
+      <strong style="color:var(--nlm)">Phase 3: GENERATE — 보고서 생성 및 Q&A 루프</strong>
+      <div class="cb-wrap">
+        <div class="cb-copy" onclick="copyCode(this,'nd2c')">복사</div>
+        <div class="cb-block" id="nd2c"><span class="out"># Briefing Doc 생성</span>
+<span class="prompt">$</span> nlm report create audio_deepfake --format "Briefing Doc" --confirm
+
+<span class="out"># 명료화 질의 (이해 안 되는 부분 즉시 질의)</span>
+<span class="prompt">$</span> nlm notebook query audio_deepfake \
+    "AASIST의 Graph Attention Layer가 어떻게 동작하는지 원문 인용과 함께 설명해줘"
+
+<span class="out"># 비교 질의</span>
+<span class="prompt">$</span> nlm notebook query audio_deepfake \
+    "RawNet2와 AASIST의 EER 성능 차이와 그 이유를 비교해줘"</div>
+      </div>
+    </div>
+    <div class="nlm-detail" id="nd3">
+      <strong style="color:var(--nlm)">Phase 4: EXPORT — 결과 저장 및 sota_review 반영</strong>
+      <div class="cb-wrap">
+        <div class="cb-copy" onclick="copyCode(this,'nd3c')">복사</div>
+        <div class="cb-block" id="nd3c"><span class="out"># 소스 목록 저장</span>
+<span class="prompt">$</span> nlm source list audio_deepfake > \
+    research_outputs/audio_deepfake_baseline/nlm/paper_list.txt
+
+<span class="out"># Briefing Doc 다운로드</span>
+<span class="prompt">$</span> nlm download artifact audio_deepfake --type briefing-doc \
+    --output research_outputs/audio_deepfake_baseline/nlm/briefing_doc.md
+
+<span class="out"># 결과를 sota_review.md에 반영 (신뢰도 태그 사용)</span>
+<span class="out"># [NLM-VERIFIED] — nlm이 원문에서 직접 인용</span>
+<span class="out"># [NLM-INFERRED] — nlm의 추론/종합</span>
+<span class="out"># [RESEARCHER-INFERENCE] — 연구원 자신의 해석</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUICK COMPARE -->
+<section class="sec" style="padding-top:0">
+  <div class="inner">
+    <h2 style="font-size:1.4rem;font-weight:700;margin-bottom:.35rem">📊 시나리오별 빠른 비교</h2>
+    <p style="color:var(--sub);margin-bottom:1.5rem;font-size:.9rem">어떤 시나리오를 선택해야 할지 모르겠다면</p>
+    <table class="compare-table">
+      <thead>
+        <tr><th>요청 유형</th><th>사용 스킬</th><th>소요 시간</th><th>산출물</th><th>예시 트리거</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>연구+구현 통합</strong></td>
+          <td><span class="badge bc">chief-orchestrator</span></td>
+          <td>30분~2시간</td>
+          <td>research_outputs/ + dev_workspace/</td>
+          <td>"~를 연구하고 구현해줘"</td>
+        </tr>
+        <tr>
+          <td><strong>순수 연구</strong></td>
+          <td><span class="badge br">research-team</span></td>
+          <td>20분~1시간</td>
+          <td>research_outputs/{slug}/</td>
+          <td>"SOTA 정리해줘", "논문 조사해줘"</td>
+        </tr>
+        <tr>
+          <td><strong>순수 구현</strong></td>
+          <td><span class="badge bd">dev-orchestrator</span></td>
+          <td>10분~30분</td>
+          <td>dev_workspace/ + 코드 변경</td>
+          <td>"기능 추가해줘", "버그 수정"</td>
+        </tr>
+        <tr>
+          <td><strong>논문 분석만</strong></td>
+          <td><span class="badge" style="background:var(--nlml);color:var(--nlm)">notebooklm-research</span></td>
+          <td>15분~40분</td>
+          <td>nlm/ 분석 결과</td>
+          <td>"nlm으로 이 논문 분석해줘"</td>
+        </tr>
+        <tr>
+          <td><strong>실험 제출</strong></td>
+          <td><span class="badge ba">experiment-runner</span></td>
+          <td>즉시</td>
+          <td>results/ (비동기)</td>
+          <td>"GPU에 실험 돌려줘"</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <a href="03_reference.html" style="color:var(--chief)">← 레퍼런스</a> &nbsp;|&nbsp;
+  <a href="index.html" style="color:var(--chief)">홈으로 →</a>
+</footer>
+
+<script>
+mermaid.initialize({startOnLoad:false});
+function switchTab(i){
+  document.querySelectorAll('.stab').forEach((t,j)=>t.classList.toggle('active',i===j));
+  document.querySelectorAll('.spanel').forEach((p,j)=>p.classList.toggle('active',i===j));
+}
+let activeNlm=-1;
+function showNlmDetail(i){
+  const details=['nd0','nd1','nd2','nd3'];
+  const phases=document.querySelectorAll('.nlm-ph');
+  details.forEach((id,j)=>{
+    const el=document.getElementById(id);
+    if(el){el.classList.toggle('visible',j===i&&activeNlm!==i)}
+  });
+  phases.forEach((p,j)=>p.classList.toggle('open',j===i&&activeNlm!==i));
+  activeNlm=activeNlm===i?-1:i;
+}
+async function copyCode(btn,id){
+  const text=document.getElementById(id).innerText;
+  try{await navigator.clipboard.writeText(text);btn.textContent='복사됨!';btn.style.color='#86efac';setTimeout(()=>{btn.textContent='복사';btn.style.color=''},2000)}
+  catch{btn.textContent='실패'}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>아키텍처 — 멀티에이전트 하네스</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--chief:#7c3aed;--cl:#ede9fe;--research:#2563eb;--rl:#dbeafe;--dev:#16a34a;--dl:#dcfce7;--auto:#d97706;--al:#fef3c7;--bg:#f8fafc;--card:#fff;--text:#1e293b;--sub:#64748b;--border:#e2e8f0;--code:#1e293b}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
+a{color:inherit;text-decoration:none}
+.nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:0 2rem}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+.nav-brand{font-weight:700;font-size:1.05rem;color:var(--chief)}
+.nav-links{display:flex;gap:.2rem}
+.nav-links a{padding:.4rem .8rem;border-radius:6px;font-size:.875rem;font-weight:500;color:var(--sub);transition:all .2s}
+.nav-links a:hover{background:#f1f5f9;color:var(--text)}
+.nav-links a.active{background:var(--cl);color:var(--chief)}
+.ph{background:linear-gradient(135deg,var(--chief),var(--research));color:#fff;padding:3rem 2rem;text-align:center}
+.ph h1{font-size:2rem;font-weight:700;margin-bottom:.4rem}
+.ph p{opacity:.85;font-size:1rem}
+.sec{padding:3rem 2rem}
+.inner{max-width:1200px;margin:0 auto}
+.sec-h{font-size:1.4rem;font-weight:700;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem}
+.sec-s{color:var(--sub);margin-bottom:1.5rem;font-size:.9rem}
+.card{background:var(--card);border-radius:14px;border:1px solid var(--border);padding:1.5rem;overflow:hidden}
+.dc{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fafbfc}
+.dc-400{height:400px}.dc-500{height:500px}.dc-320{height:320px}
+.ctrls{display:flex;gap:.4rem;margin-top:.6rem;justify-content:flex-end}
+.cb{padding:.3rem .75rem;border:1px solid var(--border);border-radius:5px;background:var(--card);cursor:pointer;font-size:.78rem;font-weight:500}
+.cb:hover{background:#f1f5f9}
+/* PHASE CARDS */
+.phases{display:flex;gap:0;overflow-x:auto;padding-bottom:.5rem}
+.phase{min-width:180px;padding:1.25rem;cursor:pointer;border-radius:10px;transition:all .2s;border:2px solid transparent;flex:1}
+.phase:hover,.phase.open{border-color:currentColor;transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.ph-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;margin-bottom:.6rem}
+.ph-title{font-weight:700;font-size:.9rem;margin-bottom:.3rem}
+.ph-sub{font-size:.78rem;color:var(--sub)}
+.phase-detail{display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);font-size:.85rem;line-height:1.7;color:var(--text)}
+.phase.open .phase-detail{display:block}
+.p0{color:var(--chief);background:var(--cl)}.p1{color:#7c3aed;background:#f3e8ff}.p2{color:var(--research);background:var(--rl)}.p3{color:#0891b2;background:#cffafe}.p4{color:var(--dev);background:var(--dl)}.p5{color:#64748b;background:#f1f5f9}
+/* FILE TREE */
+.ftree{font-family:'JetBrains Mono',monospace;font-size:.82rem;line-height:1.9;padding:1.25rem}
+.fdir{cursor:pointer;user-select:none;color:var(--research);font-weight:600;transition:color .15s}
+.fdir:hover{color:var(--chief)}
+.fchildren{display:block;padding-left:1.5rem}
+.fchildren.hidden{display:none}
+.ffile{color:var(--text)}
+.fcomment{color:var(--sub)}
+/* HANDOFF JSON */
+.json-block{background:var(--code);color:#e2e8f0;border-radius:10px;padding:1.25rem;font-family:'JetBrains Mono',monospace;font-size:.82rem;line-height:1.75;overflow-x:auto}
+.j-k{color:#93c5fd}.j-s{color:#86efac}.j-n{color:#fda4af}.j-b{color:#a5f3fc}
+/* AUTOMATION */
+.auto-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.9rem;margin-top:1.25rem}
+.auto-item{background:var(--al);border-radius:10px;padding:1rem;border:1px solid #fcd34d}
+.auto-name{font-weight:700;font-size:.875rem;color:var(--auto);margin-bottom:.3rem}
+.auto-desc{font-size:.8rem;color:#92400e}
+.badge{padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600;display:inline-block}
+.bc{background:var(--cl);color:var(--chief)}.br{background:var(--rl);color:var(--research)}.bd{background:var(--dl);color:var(--dev)}.ba{background:var(--al);color:var(--auto)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">🤖 Harness Portable</div>
+    <div class="nav-links">
+      <a href="index.html">홈</a>
+      <a href="01_architecture.html" class="active">아키텍처</a>
+      <a href="02_install.html">설치 가이드</a>
+      <a href="03_reference.html">레퍼런스</a>
+      <a href="04_workflow.html">워크플로우</a>
+    </div>
+  </div>
+</nav>
+
+<div class="ph">
+  <h1>🏗 시스템 아키텍처</h1>
+  <p>멀티에이전트 하네스의 구조, 데이터 흐름, 파일 시스템을 시각적으로 확인하세요</p>
+</div>
+
+<!-- 전체 아키텍처 -->
+<section class="sec">
+  <div class="inner">
+    <div class="sec-h">📊 전체 시스템 아키텍처</div>
+    <p class="sec-s">에이전트 간 관계와 데이터 흐름 — 드래그로 이동, 스크롤로 확대/축소</p>
+    <div class="card">
+      <div class="dc dc-500" id="c1">
+        <div class="mermaid" id="m1" style="width:100%;height:100%">
+graph TD
+    U["👤 사용자<br/>(자연어 요청)"] -->|"요청"| CO
+
+    subgraph CHIEF["👑 Chief Orchestrator (스킬)"]
+      CO["번역기 · 감시자 · 보고자"]
+    end
+
+    CO -->|"① 실험 목표"| RL
+    CO -->|"② 소프트웨어 요구사항"| AZ
+
+    subgraph RT["🔬 Research Team (4인 에이전트 팀)"]
+      direction LR
+      RL["🎯 Research Lead<br/>토론 조율·핸드오프 작성"] --> R["📖 Researcher<br/>SOTA·논문 탐색"]
+      RL --> RA["🧪 Research Asst.<br/>실험 가능성 검증"]
+      RL --> CL["✏️ Clerk<br/>시각화·회의록"]
+      R <-->|"가설↔피드백"| RA
+    end
+
+    RL -->|"③ handoffs/slug.json"| GATE
+
+    GATE{{"🔍 핸드오프<br/>스키마 검증"}}
+
+    subgraph DT["💻 Dev Team (3인 에이전트 팀)"]
+      direction LR
+      AZ["🔍 Analyzer<br/>코드베이스 분석"] --> DV["⚙️ Developer<br/>코드 구현"]
+      DV --> RV["✅ Reviewer<br/>품질 검증"]
+    end
+
+    GATE -->|"검증 통과"| AZ
+    GATE -->|"결함 발견 → 보완 요청"| RL
+
+    RV -->|"④ reviewer_report.md"| CO
+    CO -->|"⑤ 통합 보고"| U
+        </div>
+      </div>
+      <div class="ctrls">
+        <button class="cb" onclick="pz1&&(pz1.fit(),pz1.center())">화면맞춤</button>
+        <button class="cb" onclick="pz1&&pz1.zoomIn()">＋ 확대</button>
+        <button class="cb" onclick="pz1&&pz1.zoomOut()">－ 축소</button>
+        <button class="cb" onclick="pz1&&pz1.reset()">초기화</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE별 흐름 -->
+<section class="sec" style="background:#f1f5f9;padding-top:0">
+  <div class="inner">
+    <div class="sec-h">📋 Phase별 처리 흐름</div>
+    <p class="sec-s">클릭하면 각 Phase의 상세 내용이 펼쳐집니다</p>
+    <div class="phases" id="phases">
+      <div class="phase p0" onclick="togglePhase(this)">
+        <div class="ph-num" style="background:var(--chief);color:#fff">0</div>
+        <div class="ph-title">컨텍스트 확인</div>
+        <div class="ph-sub">기존 작업 감지</div>
+        <div class="phase-detail">
+          <strong>Chief가 수행:</strong>
+          <ul style="padding-left:1.2rem;margin-top:.4rem">
+            <li>global_specs/handoffs/ 존재 여부 확인</li>
+            <li>research_outputs/, dev_workspace/ 스캔</li>
+            <li>신규 / 부분 재실행 / 새 슬러그 여부 판단</li>
+            <li>global_specs/logs/dashboard.md 작업 등록</li>
+          </ul>
+        </div>
+      </div>
+      <div class="phase p1" onclick="togglePhase(this)">
+        <div class="ph-num" style="background:#7c3aed;color:#fff">1</div>
+        <div class="ph-title">요구사항 번역</div>
+        <div class="ph-sub">Research + Dev 분해</div>
+        <div class="phase-detail">
+          <strong>Chief가 수행:</strong>
+          <ul style="padding-left:1.2rem;margin-top:.4rem">
+            <li>실험 목표: 가설, baseline, 성공 기준</li>
+            <li>소프트웨어 요구사항: 입출력 명세, 의존성</li>
+            <li>task_slug 결정 (영문 소문자+언더스코어)</li>
+            <li>decisions.md에 분해 결과 기록</li>
+          </ul>
+          <div style="margin-top:.6rem;padding:.5rem .75rem;background:var(--cl);border-radius:6px;font-size:.8rem">
+            💡 연구 요소가 없는 순수 구현이면 Phase 2~3을 건너뛰고 Phase 4로 직행
+          </div>
+        </div>
+      </div>
+      <div class="phase p2" onclick="togglePhase(this)">
+        <div class="ph-num" style="background:var(--research);color:#fff">2</div>
+        <div class="ph-title">Research Team</div>
+        <div class="ph-sub">SOTA 탐색 + 합의</div>
+        <div class="phase-detail">
+          <strong>4인 에이전트 팀 동시 실행:</strong>
+          <ul style="padding-left:1.2rem;margin-top:.4rem">
+            <li>Researcher: arXiv·학회 논문 탐색 + NotebookLM 딥 리서치</li>
+            <li>Research Asst.: 데이터 가용성·파이프라인 가능성 검증</li>
+            <li>Research Lead: 토론 조율, 합의 방향 확정</li>
+            <li>Clerk: 회의록·비교표·파이프라인 다이어그램 작성</li>
+          </ul>
+          <div style="margin-top:.6rem;padding:.5rem .75rem;background:var(--rl);border-radius:6px;font-size:.8rem">
+            📂 산출물: research_outputs/{slug}/01_sota_review.md ~ N_summary.md
+          </div>
+        </div>
+      </div>
+      <div class="phase p3" onclick="togglePhase(this)">
+        <div class="ph-num" style="background:#0891b2;color:#fff">3</div>
+        <div class="ph-title">핸드오프 검증</div>
+        <div class="ph-sub">스키마 검증 + 팀 전환</div>
+        <div class="phase-detail">
+          <strong>Chief가 수행:</strong>
+          <ul style="padding-left:1.2rem;margin-top:.4rem">
+            <li>handoffs/{slug}.json 스키마 검증</li>
+            <li>research_logic_path 파일 존재 확인</li>
+            <li>required_dependencies 비어있지 않은지</li>
+            <li>expected_io.input / output 구체성 검사</li>
+            <li>결함 시 Research Lead에 보완 요청 (최대 2회)</li>
+            <li>검증 통과 → TeamDelete("research-team")</li>
+          </ul>
+        </div>
+      </div>
+      <div class="phase p4" onclick="togglePhase(this)">
+        <div class="ph-num" style="background:var(--dev);color:#fff">4</div>
+        <div class="ph-title">Dev Team</div>
+        <div class="ph-sub">분석 → 구현 → 리뷰</div>
+        <div class="phase-detail">
+          <strong>3인 순차 실행:</strong>
+          <ul style="padding-left:1.2rem;margin-top:.4rem">
+            <li>Analyzer: 코드베이스 탐색 → 01_analyzer_analysis.md</li>
+            <li>Developer: 구현 → 코드 변경 + 02_developer_summary.md</li>
+            <li>Reviewer: 요구사항 대조 검증 → 03_reviewer_report.md</li>
+          </ul>
+          <div style="margin-top:.6rem;padding:.5rem .75rem;background:var(--dl);border-radius:6px;font-size:.8rem">
+            📂 작업공간: dev_workspace/ (모든 파일에 번호 prefix 필수)
+          </div>
+        </div>
+      </div>
+      <div class="phase p5" onclick="togglePhase(this)">
+        <div class="ph-num" style="background:#64748b;color:#fff">5</div>
+        <div class="ph-title">통합 보고</div>
+        <div class="ph-sub">결과 집계 + 보고</div>
+        <div class="phase-detail">
+          <strong>Chief가 수행:</strong>
+          <ul style="padding-left:1.2rem;margin-top:.4rem">
+            <li>03_reviewer_report.md + summary.md 읽기</li>
+            <li>dashboard.md 최종화</li>
+            <li>사용자에게 통합 보고:
+              <ul style="padding-left:1rem">
+                <li>연구 결론 1~3 문장</li>
+                <li>구현된 시스템 개요</li>
+                <li>Reviewer 판정 (APPROVED / 보류)</li>
+                <li>산출물 경로 목록</li>
+              </ul>
+            </li>
+            <li>다음 단계 제안 + 피드백 요청</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 파일 시스템 -->
+<section class="sec">
+  <div class="inner">
+    <div class="sec-h">📁 파일 시스템 구조</div>
+    <p class="sec-s">폴더를 클릭하면 내용을 접거나 펼칠 수 있습니다</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+      <div class="card">
+        <div class="ftree" id="ftree">
+          <span class="fdir" onclick="toggleDir('d-claude')">📁 .claude/</span>
+          <div class="fchildren" id="d-claude">
+            <span class="fdir" onclick="toggleDir('d-agents')">📁 agents/ <span class="badge br">8개</span></span>
+            <div class="fchildren" id="d-agents">
+              <div class="ffile">👑 chief-orchestrator.md</div>
+              <div class="ffile">🎯 research-lead.md</div>
+              <div class="ffile">📖 researcher.md</div>
+              <div class="ffile">🧪 research-assistant.md</div>
+              <div class="ffile">✏️ clerk.md</div>
+              <div class="ffile">🔍 analyzer.md</div>
+              <div class="ffile">⚙️ developer.md</div>
+              <div class="ffile">✅ reviewer.md</div>
+            </div>
+            <span class="fdir" onclick="toggleDir('d-skills')">📁 skills/ <span class="badge bc">8개</span></span>
+            <div class="fchildren" id="d-skills">
+              <div class="ffile">chief-orchestrator/SKILL.md</div>
+              <div class="ffile">dev-orchestrator/SKILL.md</div>
+              <div class="ffile">research-team/SKILL.md</div>
+              <div class="ffile">experiment-runner/SKILL.md</div>
+              <div class="ffile">notebooklm-research/SKILL.md</div>
+              <span class="fdir" onclick="toggleDir('d-dr')">daily-research-runner/</span>
+              <div class="fchildren" id="d-dr">
+                <div class="ffile">SKILL.md</div>
+                <div class="ffile">run.sh <span class="fcomment">← cron 진입점</span></div>
+                <div class="ffile">research_queue.json</div>
+                <span class="fdir" onclick="toggleDir('d-logs')">logs/</span>
+                <div class="fchildren hidden" id="d-logs">
+                  <div class="ffile">YYYY-MM-DD_run.log</div>
+                  <div class="ffile">YYYY-MM-DD_summary.md</div>
+                </div>
+              </div>
+              <div class="ffile">remote-share/SKILL.md</div>
+              <div class="ffile">nlm-reauth/SKILL.md</div>
+            </div>
+            <div class="ffile">⚙️ settings.local.json</div>
+          </div>
+          <span class="fdir" onclick="toggleDir('d-ro')">📁 research_outputs/ <span class="badge br">Research 산출물</span></span>
+          <div class="fchildren" id="d-ro">
+            <span class="fdir" onclick="toggleDir('d-slug')">📁 {task_slug}/</span>
+            <div class="fchildren" id="d-slug">
+              <div class="ffile">01_sota_review.md</div>
+              <div class="ffile">02_feasibility_report.md</div>
+              <div class="ffile">03_experiment_design.md</div>
+              <div class="ffile">04_meeting_notes.md</div>
+              <div class="ffile">05_summary.md</div>
+              <div class="ffile">06_pipeline.md</div>
+              <div class="ffile">07_comparison_table.md</div>
+              <span class="fdir" onclick="toggleDir('d-nlm')">📁 nlm/</span>
+              <div class="fchildren hidden" id="d-nlm">
+                <div class="ffile">briefing_doc.md</div>
+                <div class="ffile">study_guide.md</div>
+                <div class="ffile">nlm_query_log.md</div>
+              </div>
+            </div>
+          </div>
+          <span class="fdir" onclick="toggleDir('d-dw')">📁 dev_workspace/ <span class="badge bd">Dev 작업공간</span></span>
+          <div class="fchildren" id="d-dw">
+            <div class="ffile">01_analyzer_analysis.md</div>
+            <div class="ffile">02_developer_summary.md</div>
+            <div class="ffile">03_reviewer_report.md</div>
+          </div>
+          <span class="fdir" onclick="toggleDir('d-gs')">📁 global_specs/ <span class="badge bc">Chief 전용</span></span>
+          <div class="fchildren" id="d-gs">
+            <span class="fdir" onclick="toggleDir('d-hf')">📁 handoffs/</span>
+            <div class="fchildren" id="d-hf">
+              <div class="ffile">{task_slug}.json</div>
+              <div class="ffile">template.json</div>
+            </div>
+            <span class="fdir" onclick="toggleDir('d-lg')">📁 logs/</span>
+            <div class="fchildren" id="d-lg">
+              <div class="ffile">dashboard.md</div>
+              <div class="ffile">decisions.md</div>
+            </div>
+            <span class="fdir" onclick="toggleDir('d-sp')">📁 system_prompts/</span>
+            <div class="fchildren" id="d-sp">
+              <div class="ffile">domain_guide.md <span class="fcomment">← 도메인별 작성</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1rem">
+        <div class="card" style="padding:1.25rem">
+          <div style="font-weight:700;margin-bottom:.6rem;font-size:.95rem">📄 handoffs/{slug}.json 스키마</div>
+          <div class="json-block">
+<span class="j-b">{</span>
+  <span class="j-k">"task_name"</span>: <span class="j-s">"My Research Task"</span>,
+  <span class="j-k">"task_slug"</span>: <span class="j-s">"my_research_task"</span>,
+  <span class="j-k">"research_logic_path"</span>: <span class="j-s">"research_outputs/my_research_task/05_summary.md"</span>,
+  <span class="j-k">"required_dependencies"</span>: [
+    <span class="j-s">"torch"</span>, <span class="j-s">"librosa"</span>
+  ],
+  <span class="j-k">"expected_io"</span>: <span class="j-b">{</span>
+    <span class="j-k">"input"</span>: <span class="j-b">{</span>
+      <span class="j-k">"format"</span>: <span class="j-s">"wav"</span>,
+      <span class="j-k">"schema"</span>: <span class="j-s">"16kHz mono PCM"</span>
+    <span class="j-b">}</span>,
+    <span class="j-k">"output"</span>: <span class="j-b">{</span>
+      <span class="j-k">"format"</span>: <span class="j-s">"json"</span>,
+      <span class="j-k">"schema"</span>: <span class="j-b">{</span>
+        <span class="j-k">"score"</span>: <span class="j-s">"float"</span>,
+        <span class="j-k">"label"</span>: <span class="j-s">"string"</span>
+      <span class="j-b">}</span>
+    <span class="j-b">}</span>
+  <span class="j-b">}</span>
+<span class="j-b">}</span></div>
+          <div style="margin-top:.75rem;font-size:.8rem;color:var(--sub)">
+            ⚠️ research_logic_path 파일이 실제로 존재해야 Phase 3 검증 통과
+          </div>
+        </div>
+        <div class="card" style="padding:1.25rem">
+          <div style="font-weight:700;margin-bottom:.75rem;font-size:.95rem">⚙️ settings.local.json (필수 설정)</div>
+          <div class="json-block">
+<span class="j-b">{</span>
+  <span class="j-k">"env"</span>: <span class="j-b">{</span>
+    <span class="j-k">"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"</span>: <span class="j-s">"1"</span>
+  <span class="j-b">}</span>,
+  <span class="j-k">"permissions"</span>: <span class="j-b">{</span>
+    <span class="j-k">"allow"</span>: [<span class="j-s">"Bash"</span>, <span class="j-s">"Agent"</span>,
+      <span class="j-s">"TeamCreate"</span>, <span class="j-s">"TeamDelete"</span>,
+      <span class="j-s">"TaskCreate"</span>, <span class="j-s">"SendMessage"</span>, ...]
+  <span class="j-b">}</span>
+<span class="j-b">}</span></div>
+          <div style="margin-top:.75rem;font-size:.8rem;color:var(--sub)">
+            AGENT_TEAMS=1 없으면 에이전트 팀 기능 비활성화됨
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 자동화 스택 -->
+<section class="sec" style="background:#f1f5f9;padding-top:0">
+  <div class="inner">
+    <div class="sec-h">⚙️ 자동화 스택 (cron + hooks)</div>
+    <p class="sec-s">프로젝트에 주기적으로 동작하는 자동화 작업들</p>
+    <div class="card">
+      <div class="dc dc-320" id="c2">
+        <div class="mermaid" id="m2" style="width:100%;height:100%">
+graph LR
+    CRON["⏰ crontab"] -->|"매일 08:00"| DRR["daily-research-runner<br/>run.sh"]
+    CRON -->|"0,6,12,18시"| GDS["gdrive_sync.sh"]
+    CRON -->|"*/5분"| WD["watchdog.sh"]
+
+    DRR -->|"큐 비면 자동 생성"| CLAUDE["claude --print<br/>(research-team 스킬)"]
+    CLAUDE --> RO["research_outputs/<br/>{task_slug}/"]
+
+    GDS --> GD["☁️ Google Drive<br/>KorSDD-Remote/"]
+
+    subgraph HOOKS["Claude Code Hooks"]
+      PRE["PreToolUse: rtk hook"] -->|"Bash 명령 최적화"| BASH["bash 실행"]
+      NOTIFY["Notification hook"] -->|"알림 발생 시"| NTFY["📱 ntfy.sh 채널"]
+      STOP["Stop hook"] -->|"응답 완료 시"| NTFY
+    end
+        </div>
+      </div>
+      <div class="ctrls">
+        <button class="cb" onclick="pz2&&(pz2.fit(),pz2.center())">화면맞춤</button>
+        <button class="cb" onclick="pz2&&pz2.zoomIn()">＋</button>
+        <button class="cb" onclick="pz2&&pz2.zoomOut()">－</button>
+      </div>
+    </div>
+    <div class="auto-row">
+      <div class="auto-item">
+        <div class="auto-name">⏰ daily-research-runner</div>
+        <div class="auto-desc">매일 08:00 research_queue.json의 첫 pending 항목 자동 실행. 큐 비면 현황 분석 후 주제 자동 생성</div>
+      </div>
+      <div class="auto-item">
+        <div class="auto-name">☁️ gdrive_sync.sh</div>
+        <div class="auto-desc">6시간마다 research_outputs/, results/ 등 산출물을 Google Drive에 rclone으로 동기화</div>
+      </div>
+      <div class="auto-item">
+        <div class="auto-name">🔍 watchdog.sh</div>
+        <div class="auto-desc">5분마다 실험 컨테이너·프로세스 생존 여부 확인. 비정상 시 알림 발송</div>
+      </div>
+      <div class="auto-item">
+        <div class="auto-name">📱 ntfy hooks</div>
+        <div class="auto-desc">Claude 응답 완료(Stop) 및 알림(Notification) 이벤트를 모바일 ntfy 채널로 즉시 전달</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer style="text-align:center;padding:1.75rem;color:var(--sub);font-size:.82rem;border-top:1px solid var(--border)">
+  <a href="index.html" style="color:var(--chief)">← 홈으로</a> &nbsp;|&nbsp;
+  <a href="02_install.html" style="color:var(--chief)">설치 가이드 →</a>
+</footer>
+
+<script>
+let pz1,pz2;
+mermaid.initialize({startOnLoad:false,theme:'base',themeVariables:{primaryColor:'#ede9fe',primaryTextColor:'#1e293b',primaryBorderColor:'#7c3aed',lineColor:'#94a3b8',secondaryColor:'#dbeafe',tertiaryColor:'#dcfce7',clusterBkg:'#f8fafc',clusterBorder:'#e2e8f0',fontSize:'13px'}});
+window.addEventListener('load',async()=>{
+  await mermaid.run({querySelector:'#m1,#m2'});
+  const s1=document.querySelector('#c1 svg');
+  if(s1){s1.style.width='100%';s1.style.height='100%';pz1=svgPanZoom(s1,{zoomEnabled:true,controlIconsEnabled:false,fit:true,center:true,minZoom:.05,maxZoom:15,zoomScaleSensitivity:.3})}
+  const s2=document.querySelector('#c2 svg');
+  if(s2){s2.style.width='100%';s2.style.height='100%';pz2=svgPanZoom(s2,{zoomEnabled:true,controlIconsEnabled:false,fit:true,center:true,minZoom:.05,maxZoom:15,zoomScaleSensitivity:.3})}
+});
+window.addEventListener('resize',()=>{
+  if(pz1){pz1.resize();pz1.fit();pz1.center()}
+  if(pz2){pz2.resize();pz2.fit();pz2.center()}
+});
+function toggleDir(id){const el=document.getElementById(id);if(el)el.classList.toggle('hidden')}
+function togglePhase(el){el.classList.toggle('open')}
+</script>
+</body>
+</html>

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>설치 가이드 — 멀티에이전트 하네스</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--chief:#7c3aed;--cl:#ede9fe;--research:#2563eb;--rl:#dbeafe;--dev:#16a34a;--dl:#dcfce7;--auto:#d97706;--al:#fef3c7;--bg:#f8fafc;--card:#fff;--text:#1e293b;--sub:#64748b;--border:#e2e8f0;--code:#1e293b}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
+a{color:inherit;text-decoration:none}
+.nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:0 2rem}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+.nav-brand{font-weight:700;font-size:1.05rem;color:var(--chief)}
+.nav-links{display:flex;gap:.2rem}
+.nav-links a{padding:.4rem .8rem;border-radius:6px;font-size:.875rem;font-weight:500;color:var(--sub);transition:all .2s}
+.nav-links a:hover{background:#f1f5f9;color:var(--text)}
+.nav-links a.active{background:var(--cl);color:var(--chief)}
+.ph{background:linear-gradient(135deg,var(--dev),#0891b2);color:#fff;padding:3rem 2rem;text-align:center}
+.ph h1{font-size:2rem;font-weight:700;margin-bottom:.4rem}
+.ph p{opacity:.85;font-size:1rem}
+.layout{max-width:1200px;margin:0 auto;padding:2.5rem 2rem;display:grid;grid-template-columns:220px 1fr;gap:2rem;align-items:start}
+@media(max-width:768px){.layout{grid-template-columns:1fr}}
+/* SIDEBAR */
+.sidebar{position:sticky;top:80px;background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.25rem}
+.sb-title{font-weight:700;font-size:.875rem;color:var(--sub);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem}
+.sb-item{display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-radius:6px;font-size:.875rem;color:var(--sub);cursor:pointer;transition:all .15s;margin-bottom:.1rem}
+.sb-item:hover{background:#f1f5f9;color:var(--text)}
+.sb-item.done{color:var(--dev)}
+.sb-item .snum{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+/* STEPS */
+.step-card{background:var(--card);border-radius:14px;border:1px solid var(--border);margin-bottom:1.5rem;overflow:hidden;scroll-margin-top:80px}
+.step-header{display:flex;align-items:center;gap:1rem;padding:1.25rem 1.5rem;cursor:pointer;user-select:none}
+.step-header:hover{background:#f8fafc}
+.snum-big{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;flex-shrink:0}
+.step-title{font-weight:700;font-size:1.05rem}
+.step-sub{font-size:.82rem;color:var(--sub)}
+.chevron{margin-left:auto;font-size:1rem;transition:transform .25s;color:var(--sub)}
+.step-card.open .chevron{transform:rotate(180deg)}
+.step-body{display:none;padding:0 1.5rem 1.5rem}
+.step-card.open .step-body{display:block}
+/* PREREQ */
+.prereq-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;margin-bottom:1.5rem}
+@media(max-width:480px){.prereq-grid{grid-template-columns:1fr}}
+.prereq-item{display:flex;align-items:center;gap:.5rem;padding:.6rem .9rem;background:var(--card);border-radius:8px;border:1px solid var(--border);cursor:pointer;user-select:none;transition:all .2s}
+.prereq-item.checked{background:var(--dl);border-color:#86efac}
+.check-box{width:18px;height:18px;border-radius:4px;border:2px solid #cbd5e1;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.prereq-item.checked .check-box{background:var(--dev);border-color:var(--dev);color:#fff}
+.prereq-label{font-size:.875rem}
+.prereq-opt{font-size:.72rem;color:var(--sub);margin-left:.25rem}
+/* CODE BLOCK */
+.cb-wrap{position:relative;margin:1rem 0}
+.cb-block{background:var(--code);color:#e2e8f0;border-radius:8px;padding:1rem 1.25rem;font-family:'JetBrains Mono',monospace;font-size:.82rem;line-height:1.75;overflow-x:auto}
+.cb-lang{position:absolute;top:.5rem;left:.75rem;font-size:.68rem;color:#64748b;font-family:'JetBrains Mono',monospace;text-transform:uppercase;font-weight:600}
+.cb-copy{position:absolute;top:.5rem;right:.75rem;padding:.25rem .65rem;border-radius:4px;font-size:.72rem;font-weight:600;cursor:pointer;border:1px solid #334155;background:#1e293b;color:#94a3b8;transition:all .2s}
+.cb-copy:hover{background:#334155;color:#e2e8f0}
+.prompt{color:#22d3ee}
+.out{color:#94a3b8}
+.hl{color:#a5f3fc}
+/* BADGES */
+.badge-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.75rem 0}
+.badge{padding:.2rem .65rem;border-radius:99px;font-size:.75rem;font-weight:600}
+.bc{background:var(--cl);color:var(--chief)}.br{background:var(--rl);color:var(--research)}.bd{background:var(--dl);color:var(--dev)}.bg{background:#f1f5f9;color:#475569}
+/* NOTICE */
+.notice{border-radius:8px;padding:.9rem 1.1rem;font-size:.875rem;margin:.75rem 0;display:flex;gap:.6rem;align-items:flex-start;border:1px solid}
+.notice-w{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+.notice-i{background:var(--rl);border-color:#93c5fd;color:#1e40af}
+.notice-s{background:var(--dl);border-color:#86efac;color:#166534}
+/* WIZARD DEMO */
+.wizard-demo{background:#0f172a;border-radius:8px;padding:1.1rem 1.25rem;font-family:'JetBrains Mono',monospace;font-size:.8rem;line-height:1.75;overflow-x:auto;margin:1rem 0}
+.wq{color:#22d3ee}.wa{color:#a5f3fc}.wok{color:#86efac}.ww{color:#fbbf24}
+/* ACCORDION */
+.acc-item{border:1px solid var(--border);border-radius:8px;margin-bottom:.5rem;overflow:hidden}
+.acc-head{padding:.85rem 1.1rem;cursor:pointer;font-weight:600;font-size:.9rem;display:flex;justify-content:space-between;align-items:center;user-select:none;background:var(--card)}
+.acc-head:hover{background:#f8fafc}
+.acc-body{display:none;padding:.9rem 1.1rem;font-size:.875rem;line-height:1.7;border-top:1px solid var(--border);color:var(--text)}
+.acc-item.open .acc-body{display:block}
+.acc-item.open .acc-head{background:#f8fafc}
+footer{text-align:center;padding:1.75rem;color:var(--sub);font-size:.82rem;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">🤖 Harness Portable</div>
+    <div class="nav-links">
+      <a href="index.html">홈</a>
+      <a href="01_architecture.html">아키텍처</a>
+      <a href="02_install.html" class="active">설치 가이드</a>
+      <a href="03_reference.html">레퍼런스</a>
+      <a href="04_workflow.html">워크플로우</a>
+    </div>
+  </div>
+</nav>
+
+<div class="ph">
+  <h1>📋 설치 가이드</h1>
+  <p>7단계로 멀티에이전트 하네스를 완전히 세팅합니다</p>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-title">단계</div>
+    <div class="sb-item" onclick="goStep('s0')"><span class="snum" style="background:#f1f5f9;color:#475569">✓</span>사전 요구사항</div>
+    <div class="sb-item" onclick="goStep('s1')"><span class="snum" style="background:#ede9fe;color:#7c3aed">1</span>파일 다운로드</div>
+    <div class="sb-item" onclick="goStep('s2')"><span class="snum" style="background:#dbeafe;color:#2563eb">2</span>시스템 도구</div>
+    <div class="sb-item" onclick="goStep('s3')"><span class="snum" style="background:#dcfce7;color:#16a34a">3</span>Claude Code</div>
+    <div class="sb-item" onclick="goStep('s4')"><span class="snum" style="background:#ede9fe;color:#7c3aed">4</span>프로젝트 초기화</div>
+    <div class="sb-item" onclick="goStep('s5')"><span class="snum" style="background:#dbeafe;color:#2563eb">5</span>하네스 플러그인</div>
+    <div class="sb-item" onclick="goStep('s6')"><span class="snum" style="background:#dcfce7;color:#16a34a">6</span>NotebookLM 인증</div>
+    <div class="sb-item" onclick="goStep('s7')"><span class="snum" style="background:#fef3c7;color:#d97706">7</span>Google Drive (선택)</div>
+    <div style="border-top:1px solid var(--border);margin-top:.75rem;padding-top:.75rem">
+      <div class="sb-item" onclick="goStep('trouble')"><span class="snum" style="background:#f1f5f9;color:#64748b">?</span>트러블슈팅</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <!-- PREREQ -->
+    <div class="step-card open" id="s0">
+      <div class="step-header" onclick="toggleStep('s0')">
+        <div class="snum-big" style="background:#f1f5f9;color:#475569">✓</div>
+        <div><div class="step-title">사전 요구사항 체크리스트</div><div class="step-sub">모두 체크하고 다음 단계로</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="prereq-grid">
+          <div class="prereq-item" onclick="this.classList.toggle('checked');this.querySelector('.check-box').innerHTML=this.classList.contains('checked')?'✓':''">
+            <div class="check-box"></div><span class="prereq-label">Ubuntu 20.04+ / Debian 또는 macOS</span>
+          </div>
+          <div class="prereq-item" onclick="this.classList.toggle('checked');this.querySelector('.check-box').innerHTML=this.classList.contains('checked')?'✓':''">
+            <div class="check-box"></div><span class="prereq-label">sudo 권한</span>
+          </div>
+          <div class="prereq-item" onclick="this.classList.toggle('checked');this.querySelector('.check-box').innerHTML=this.classList.contains('checked')?'✓':''">
+            <div class="check-box"></div><span class="prereq-label">인터넷 연결</span>
+          </div>
+          <div class="prereq-item" onclick="this.classList.toggle('checked');this.querySelector('.check-box').innerHTML=this.classList.contains('checked')?'✓':''">
+            <div class="check-box"></div><span class="prereq-label">Anthropic API Key</span>
+          </div>
+          <div class="prereq-item" onclick="this.classList.toggle('checked');this.querySelector('.check-box').innerHTML=this.classList.contains('checked')?'✓':''">
+            <div class="check-box"></div><span class="prereq-label">Google 계정 (NotebookLM용)</span>
+          </div>
+          <div class="prereq-item" onclick="this.classList.toggle('checked');this.querySelector('.check-box').innerHTML=this.classList.contains('checked')?'✓':''">
+            <div class="check-box"></div><span class="prereq-label">Docker <span class="prereq-opt">(선택: Experiment Runner)</span></span>
+          </div>
+        </div>
+        <div class="notice notice-i">💡 headless 서버 환경이라면 Google Chrome이 필요합니다. install.sh가 자동으로 설치합니다.</div>
+      </div>
+    </div>
+
+    <!-- STEP 1 -->
+    <div class="step-card open" id="s1">
+      <div class="step-header" onclick="toggleStep('s1')">
+        <div class="snum-big" style="background:var(--cl);color:var(--chief)">1</div>
+        <div><div class="step-title">파일 다운로드</div><div class="step-sub">harness-portable 패키지 가져오기</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <p style="margin-bottom:.75rem">git clone 또는 zip 다운로드 후 실행 권한 부여:</p>
+        <div class="cb-wrap">
+          <div class="cb-lang">bash</div>
+          <div class="cb-copy" onclick="copyCode(this,'c1')">복사</div>
+          <div class="cb-block" id="c1"><span class="prompt">$</span> git clone https://github.com/your-org/harness-portable.git
+<span class="prompt">$</span> cd harness-portable
+<span class="prompt">$</span> chmod +x install.sh setup-claude.sh init-project.sh</div>
+        </div>
+        <p style="margin-bottom:.75rem">zip으로 받은 경우:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c1b')">복사</div>
+          <div class="cb-block" id="c1b"><span class="prompt">$</span> unzip harness-portable.zip
+<span class="prompt">$</span> cd harness-portable
+<span class="prompt">$</span> chmod +x install.sh setup-claude.sh init-project.sh</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step-card open" id="s2">
+      <div class="step-header" onclick="toggleStep('s2')">
+        <div class="snum-big" style="background:var(--rl);color:var(--research)">2</div>
+        <div><div class="step-title">시스템 도구 설치</div><div class="step-sub">tmux · rclone · Node.js · Chrome</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="cb-wrap">
+          <div class="cb-lang">bash</div>
+          <div class="cb-copy" onclick="copyCode(this,'c2')">복사</div>
+          <div class="cb-block" id="c2"><span class="prompt">$</span> bash install.sh</div>
+        </div>
+        <div class="badge-row">
+          <span class="badge bg">tmux 3.5a+</span>
+          <span class="badge bg">rclone</span>
+          <span class="badge bg">Node.js 22+</span>
+          <span class="badge bg">Google Chrome</span>
+          <span class="badge bg" style="opacity:.6">(선택) rtk</span>
+        </div>
+        <p style="margin:.75rem 0 .5rem;font-weight:600;font-size:.9rem">설치 확인:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c2v')">복사</div>
+          <div class="cb-block" id="c2v"><span class="prompt">$</span> tmux -V
+<span class="out">tmux 3.5a</span>
+<span class="prompt">$</span> node --version
+<span class="out">v22.x.x</span>
+<span class="prompt">$</span> rclone --version
+<span class="out">rclone v1.x.x</span></div>
+        </div>
+        <div class="notice notice-i">💡 <strong>rtk (Rust Token Killer)</strong>는 토큰 효율 최적화 도구입니다. 없어도 하네스는 정상 동작하지만, 장기 세션에서 비용 절감 효과가 있습니다.</div>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step-card open" id="s3">
+      <div class="step-header" onclick="toggleStep('s3')">
+        <div class="snum-big" style="background:var(--dl);color:var(--dev)">3</div>
+        <div><div class="step-title">Claude Code 설치</div><div class="step-sub">CLI · claude-recap · notebooklm-mcp-cli</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="cb-wrap">
+          <div class="cb-lang">bash</div>
+          <div class="cb-copy" onclick="copyCode(this,'c3')">복사</div>
+          <div class="cb-block" id="c3"><span class="prompt">$</span> bash setup-claude.sh</div>
+        </div>
+        <p style="margin:.75rem 0 .5rem">이 스크립트가 수행하는 작업:</p>
+        <div class="badge-row">
+          <span class="badge bc">Claude Code CLI</span>
+          <span class="badge bc">claude-recap</span>
+          <span class="badge bc">notebooklm-mcp-cli</span>
+          <span class="badge bc">ntfy 채널 자동 생성</span>
+          <span class="badge bc">~/.claude/settings.json 생성</span>
+        </div>
+        <div class="notice notice-s" style="margin-top:.75rem">
+          ✅ 완료 시 출력: <code style="font-family:'JetBrains Mono',monospace">ntfy 채널: https://ntfy.sh/your-project-xxxxxxxx</code><br>
+          이 URL을 모바일 ntfy 앱에서 구독하면 작업 완료 알림을 받습니다.
+        </div>
+        <p style="margin:.75rem 0 .5rem;font-weight:600;font-size:.9rem">확인:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c3v')">복사</div>
+          <div class="cb-block" id="c3v"><span class="prompt">$</span> claude --version
+<span class="prompt">$</span> nlm auth status</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="step-card open" id="s4">
+      <div class="step-header" onclick="toggleStep('s4')">
+        <div class="snum-big" style="background:var(--cl);color:var(--chief)">4</div>
+        <div><div class="step-title">프로젝트 초기화 위저드</div><div class="step-sub">도메인·경로·자동화 설정 대화형 수집</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="cb-wrap">
+          <div class="cb-lang">bash</div>
+          <div class="cb-copy" onclick="copyCode(this,'c4')">복사</div>
+          <div class="cb-block" id="c4"><span class="prompt">$</span> cd /your/project/directory
+<span class="prompt">$</span> bash /path/to/harness-portable/init-project.sh</div>
+        </div>
+        <p style="margin:.75rem 0 .5rem;font-weight:600;font-size:.9rem">위저드 대화 예시:</p>
+        <div class="wizard-demo">
+<span style="color:#64748b">================================================
+  Claude Code 멀티에이전트 하네스 — 프로젝트 초기화
+================================================</span>
+
+<span class="wq">[?] 연구/개발 도메인 [기본값: 음성 딥페이크 탐지]: </span><span class="wa">자연어 처리</span>
+<span class="wq">[?] 프로젝트 슬러그 (영문 소문자+언더스코어) [기본값: my_project]: </span><span class="wa">nlp_research</span>
+<span class="wq">[?] 프로젝트 절대 경로 [기본값: /home/user/nlp_research]: </span><span class="wa">(엔터)</span>
+<span class="wq">[?] 도메인 키워드 (슬래시로 구분): </span><span class="wa">NLP/텍스트/분류/감성분석</span>
+
+<span style="color:#94a3b8">── Experiment Runner 설정 ──</span>
+<span class="wq">[?] Docker 기반 Experiment Runner를 사용하시겠습니까? [y/n]: </span><span class="wa">n</span>
+  <span style="color:#94a3b8">→ experiment-runner 비활성화</span>
+
+<span style="color:#94a3b8">── Remote Share 설정 ──</span>
+<span class="wq">[?] Google Drive remote-share를 사용하시겠습니까? [y/n]: </span><span class="wa">y</span>
+<span class="wq">[?] Google Drive 폴더명 [기본값: Nlp_research-Remote]: </span><span class="wa">(엔터)</span>
+
+<span style="color:#94a3b8">── Daily Research Runner 설정 ──</span>
+<span class="wq">[?] 자동 일일 리서치를 활성화하시겠습니까? [y/n]: </span><span class="wa">y</span>
+<span class="wq">[?] cron 스케줄 [기본값: 0 8 * * *]: </span><span class="wa">(엔터)</span>
+
+<span class="wok">[OK] .harness.conf 생성 완료</span>
+<span class="wok">[OK] .claude/agents/ 배포 완료 (8개)</span>
+<span class="wok">[OK] .claude/skills/ 배포 완료 (8개)</span>
+<span class="wok">[OK] CLAUDE.md 생성 완료</span>
+<span class="wok">[OK] crontab 등록: 0 8 * * *</span>
+<span class="wok">[OK] 프로젝트 디렉토리 생성 완료</span>
+
+<span style="color:#e2e8f0">다음 단계:
+  1. cd /home/user/nlp_research
+  2. claude              ← Claude Code 진입
+  3. /install harness    ← 하네스 플러그인 설치
+  4. nlm login           ← NotebookLM 인증</span></div>
+        <div class="notice notice-i">💡 위저드에서 설정한 값들은 <code style="font-family:'JetBrains Mono',monospace">.harness.conf</code>에 저장됩니다. 나중에 수동으로 편집 가능합니다.</div>
+      </div>
+    </div>
+
+    <!-- STEP 5 -->
+    <div class="step-card open" id="s5">
+      <div class="step-header" onclick="toggleStep('s5')">
+        <div class="snum-big" style="background:var(--rl);color:var(--research)">5</div>
+        <div><div class="step-title">하네스 플러그인 설치</div><div class="step-sub">Claude Code 내부에서 /install harness 실행</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="notice notice-w">⚠️ 이 단계는 <strong>Claude Code 내부</strong>에서만 실행 가능합니다. 터미널에서 직접 실행되지 않습니다.</div>
+        <p style="margin:.75rem 0 .5rem">먼저 프로젝트 디렉토리에서 Claude Code 실행:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c5a')">복사</div>
+          <div class="cb-block" id="c5a"><span class="prompt">$</span> cd /your/project/directory
+<span class="prompt">$</span> claude</div>
+        </div>
+        <p style="margin:.75rem 0 .5rem">Claude Code 안에서 입력:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c5b')">복사</div>
+          <div class="cb-block" id="c5b"><span class="hl">/install harness</span></div>
+        </div>
+        <p style="margin:.75rem 0 .5rem">Harness Marketplace(<code style="font-family:'JetBrains Mono',monospace">revfactory/harness</code>)에서 스킬들을 <code style="font-family:'JetBrains Mono',monospace">~/.claude/skills/</code>에 설치합니다.</p>
+        <div class="notice notice-s">✅ 완료 후 <code style="font-family:'JetBrains Mono',monospace">/chief-orchestrator</code> 또는 <code style="font-family:'JetBrains Mono',monospace">/dev-orchestrator</code> 등의 슬래시 명령이 활성화됩니다.</div>
+      </div>
+    </div>
+
+    <!-- STEP 6 -->
+    <div class="step-card open" id="s6">
+      <div class="step-header" onclick="toggleStep('s6')">
+        <div class="snum-big" style="background:var(--dl);color:var(--dev)">6</div>
+        <div><div class="step-title">NotebookLM 인증</div><div class="step-sub">nlm login — 브라우저 OAuth</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <p style="margin-bottom:.75rem"><code style="font-family:'JetBrains Mono',monospace">setup-claude.sh</code>에서 자동 실행되지만, 실패한 경우 수동으로:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c6')">복사</div>
+          <div class="cb-block" id="c6"><span class="prompt">$</span> nlm login
+<span class="out"># 브라우저가 열리고 Google 계정으로 로그인</span>
+<span class="out">✓ Successfully authenticated!</span>
+
+<span class="prompt">$</span> nlm auth status
+<span class="out">✓ Authenticated as user@gmail.com</span></div>
+        </div>
+        <div class="notice notice-w">
+          ⚠️ <strong>Headless 서버 환경</strong> (GUI 없음):<br>
+          <code style="font-family:'JetBrains Mono',monospace">.claude/skills/nlm-reauth/SKILL.md</code>를 참조하세요.<br>
+          Xvfb + noVNC로 가상 디스플레이를 띄우고 브라우저에서 직접 로그인합니다.
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 7 -->
+    <div class="step-card" id="s7">
+      <div class="step-header" onclick="toggleStep('s7')">
+        <div class="snum-big" style="background:var(--al);color:var(--auto)">7</div>
+        <div><div class="step-title">(선택) Google Drive 설정</div><div class="step-sub">rclone config — remote-share 사용 시 필요</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c7')">복사</div>
+          <div class="cb-block" id="c7"><span class="prompt">$</span> rclone config
+<span class="out"># "n" → New remote</span>
+<span class="out"># name> gdrive</span>
+<span class="out"># Storage> 18 (Google Drive)</span>
+<span class="out"># 나머지는 기본값 + OAuth 완료</span>
+
+<span class="prompt">$</span> rclone lsf gdrive:
+<span class="out"># 폴더 목록이 나오면 성공</span></div>
+        </div>
+        <p style="margin:.75rem 0 .5rem">Drive 폴더 초기화:</p>
+        <div class="cb-wrap">
+          <div class="cb-copy" onclick="copyCode(this,'c7b')">복사</div>
+          <div class="cb-block" id="c7b"><span class="prompt">$</span> rclone mkdir gdrive:YourProject-Remote
+<span class="prompt">$</span> echo "# INDEX" | rclone rcat gdrive:YourProject-Remote/INDEX.md</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TROUBLESHOOTING -->
+    <div class="step-card open" id="trouble">
+      <div class="step-header" onclick="toggleStep('trouble')">
+        <div class="snum-big" style="background:#f1f5f9;color:#475569">?</div>
+        <div><div class="step-title">트러블슈팅</div><div class="step-sub">자주 발생하는 문제와 해결법</div></div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="acc-item" onclick="this.classList.toggle('open')">
+          <div class="acc-head">에이전트 팀이 시작되지 않는 경우 <span>▾</span></div>
+          <div class="acc-body">
+            <code style="font-family:'JetBrains Mono',monospace">settings.local.json</code>에 <code style="font-family:'JetBrains Mono',monospace">CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code>이 설정되어 있는지 확인:
+            <div class="cb-wrap" style="margin:.75rem 0">
+              <div class="cb-copy" onclick="event.stopPropagation();copyCode(this,'t1')">복사</div>
+              <div class="cb-block" id="t1"><span class="prompt">$</span> cat .claude/settings.local.json | grep AGENT_TEAMS</div>
+            </div>
+            없으면 <code>init-project.sh</code>를 다시 실행하거나 직접 파일을 수정하세요.
+          </div>
+        </div>
+        <div class="acc-item" onclick="this.classList.toggle('open')">
+          <div class="acc-head">/install harness 명령을 찾을 수 없는 경우 <span>▾</span></div>
+          <div class="acc-body">
+            <code>~/.claude/settings.json</code>에 <code>extraKnownMarketplaces</code>가 올바르게 설정되어 있는지 확인:
+            <div class="cb-wrap" style="margin:.75rem 0">
+              <div class="cb-copy" onclick="event.stopPropagation();copyCode(this,'t2')">복사</div>
+              <div class="cb-block" id="t2"><span class="prompt">$</span> cat ~/.claude/settings.json | grep -A5 extraKnownMarketplaces</div>
+            </div>
+            <code>setup-claude.sh</code>가 이 파일을 생성합니다. 없으면 스크립트를 다시 실행하세요.
+          </div>
+        </div>
+        <div class="acc-item" onclick="this.classList.toggle('open')">
+          <div class="acc-head">nlm login이 headless 서버에서 실패하는 경우 <span>▾</span></div>
+          <div class="acc-body">
+            Xvfb로 가상 디스플레이를 사용:
+            <div class="cb-wrap" style="margin:.75rem 0">
+              <div class="cb-copy" onclick="event.stopPropagation();copyCode(this,'t3')">복사</div>
+              <div class="cb-block" id="t3"><span class="prompt">$</span> sudo apt-get install -y xvfb
+<span class="prompt">$</span> Xvfb :99 -screen 0 1280x720x24 &amp;
+<span class="prompt">$</span> DISPLAY=:99 nlm login</div>
+            </div>
+            또는 <code>.claude/skills/nlm-reauth/SKILL.md</code>의 Chrome Profile 재사용 방법을 참조하세요.
+          </div>
+        </div>
+        <div class="acc-item" onclick="this.classList.toggle('open')">
+          <div class="acc-head">rclone Google Drive 연결 실패 <span>▾</span></div>
+          <div class="acc-body">
+            <div class="cb-wrap" style="margin:.75rem 0">
+              <div class="cb-copy" onclick="event.stopPropagation();copyCode(this,'t4')">복사</div>
+              <div class="cb-block" id="t4"><span class="prompt">$</span> rclone lsf gdrive:
+<span class="prompt">$</span> rclone config reconnect gdrive:  <span class="out"># 재인증</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="acc-item" onclick="this.classList.toggle('open')">
+          <div class="acc-head">ntfy 알림이 오지 않는 경우 <span>▾</span></div>
+          <div class="acc-body">
+            <ol style="padding-left:1.25rem;line-height:2">
+              <li>모바일 ntfy 앱에서 채널 구독 확인</li>
+              <li><code>~/.claude/settings.json</code>의 hooks에서 채널명 확인</li>
+              <li>수동 테스트: <code>curl -d "test" https://ntfy.sh/your-channel</code></li>
+            </ol>
+          </div>
+        </div>
+        <div class="acc-item" onclick="this.classList.toggle('open')">
+          <div class="acc-head">npm EACCES 권한 오류 발생 시 <span>▾</span></div>
+          <div class="acc-body">
+            <code>setup-claude.sh</code>가 npm global prefix를 <code>~/.npm-global</code>으로 설정합니다. 수동으로:
+            <div class="cb-wrap" style="margin:.75rem 0">
+              <div class="cb-copy" onclick="event.stopPropagation();copyCode(this,'t5')">복사</div>
+              <div class="cb-block" id="t5"><span class="prompt">$</span> npm config set prefix "$HOME/.npm-global"
+<span class="prompt">$</span> echo 'export PATH=$HOME/.npm-global/bin:$PATH' >> ~/.bashrc
+<span class="prompt">$</span> source ~/.bashrc</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<footer>
+  <a href="01_architecture.html" style="color:var(--chief)">← 아키텍처</a> &nbsp;|&nbsp;
+  <a href="03_reference.html" style="color:var(--chief)">레퍼런스 →</a>
+</footer>
+
+<script>
+function toggleStep(id){const el=document.getElementById(id);el.classList.toggle('open')}
+function goStep(id){const el=document.getElementById(id);if(el){if(!el.classList.contains('open'))el.classList.add('open');el.scrollIntoView({behavior:'smooth',block:'start'})}}
+async function copyCode(btn,id){
+  const text=document.getElementById(id).innerText;
+  try{await navigator.clipboard.writeText(text);btn.textContent='복사됨!';btn.style.color='#86efac';setTimeout(()=>{btn.textContent='복사';btn.style.color=''},2000)}
+  catch{btn.textContent='실패'}
+}
+</script>
+</body>
+</html>

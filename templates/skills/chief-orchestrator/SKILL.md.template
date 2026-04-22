@@ -1,0 +1,211 @@
+---
+name: chief-orchestrator
+description: "{{DOMAIN}} 연구·개발 전체 파이프라인의 총괄 오케스트레이터. 사용자 요청을 Research Team과 Dev Team으로 분배하고, 핸드오프 프로토콜로 두 팀을 연결한다. {{DOMAIN_KEYWORDS}} 관련 연구·개발 요청, 그리고 후속 작업(이전 결과 개선, 재실험, 부분 수정)에도 반드시 이 스킬을 사용할 것. 단순 코드 수정만 필요한 경우는 dev-orchestrator를 직접 사용해도 무방하다."
+---
+
+# Chief Orchestrator
+
+{{DOMAIN}} 연구·개발을 위한 Multi-Agent Hybrid System의 최상위 조율 스킬. Research Team(연구 합의 도출)과 Dev Team(구현 및 검증)을 순차적으로 기동하여 사용자 요청을 완수한다.
+
+## 실행 모드: 하이브리드 (팀 → 팀 순차)
+
+세션당 1팀 제약 때문에 Research Team과 Dev Team을 순차로 기동한다. 각 Phase 내부는 에이전트 팀 모드.
+
+| Phase | 실행 모드 | 비고 |
+|------|---------|------|
+| Phase 0~1 | 단일(Chief 단독) | 컨텍스트 확인, 요구사항 번역 |
+| Phase 2 | 에이전트 팀 (Research) | 4명 난상토론 |
+| Phase 3 | 단일(Chief 단독) | 핸드오프 검증 + Research 팀 해체 |
+| Phase 4 | 에이전트 팀 (Dev) | dev-orchestrator 스킬 호출 |
+| Phase 5 | 단일(Chief 단독) | 통합 보고 |
+
+## Phase 0: 컨텍스트 확인
+
+1. `global_specs/handoffs/`와 `research_outputs/`, `dev_workspace/`를 확인하여 기존 작업 존재 여부 판단
+2. 실행 모드 결정:
+   - **신규 작업**: 기존 산출물 없음 → Phase 1부터 진행
+   - **부분 재실행**: 사용자가 특정 부분 수정 요청 → 해당 Phase만 재실행
+   - **새 작업이지만 동일 디렉토리**: 기존 산출물을 `*_{YYYYMMDD_HHMMSS}/`로 백업 후 진행
+3. `global_specs/logs/dashboard.md`에 새 작업 등록
+
+## Phase 1: 요구사항 번역 (Translator)
+
+1. 사용자 요청 분석:
+   - 연구 요소가 있는가? (가설, SOTA 비교, 새로운 기법 탐색, 데이터셋 검증 등)
+   - 구현 요소가 있는가? (모델 코드, API, 파이프라인, 통합)
+   - 두 요소의 비중과 의존 관계
+2. 두 갈래로 분해:
+   - **실험 목표** → Research Team용 (가설, 검증 대상, baseline, 성공 기준)
+   - **소프트웨어 요구사항** → Dev Team용 (입출력, 의존성, 성능, 테스트)
+3. `task_slug` 명명 (영문 소문자 + 언더스코어, 예: `baseline_experiment`)
+4. `global_specs/logs/decisions.md`에 분해 결과 기록
+
+연구 요소가 없는 순수 구현 요청이면 Phase 2~3을 건너뛰고 바로 Phase 4로 진행한다 (단, `dev-orchestrator` 스킬을 직접 사용하는 것이 더 자연스러울 수 있음을 사용자에게 안내).
+
+## Phase 2: Research Team 기동
+
+### Step 1: 팀 생성
+```
+TeamCreate(
+  team_name: "research-team",
+  description: "{{DOMAIN}} 연구 합의 팀 — task_slug: {task_slug}"
+)
+```
+
+### Step 2: 작업 등록
+```
+TaskCreate(tasks: [
+  { title: "SOTA 탐색", assignee: "researcher" },
+  { title: "실험 가능성 검증", assignee: "research-assistant", depends_on: ["SOTA 탐색"] },
+  { title: "토론 조율 및 합의", assignee: "research-lead", depends_on: ["실험 가능성 검증"] },
+  { title: "결과 시각화 및 정리", assignee: "clerk", depends_on: ["토론 조율 및 합의"] },
+  { title: "핸드오프 명세서 작성", assignee: "research-lead", depends_on: ["결과 시각화 및 정리"] }
+])
+```
+
+### Step 3: 멤버 스폰 (Agent 도구로 개별 기동)
+```
+Agent(
+  subagent_type: "general-purpose",
+  model: "opus",
+  team_name: "research-team",
+  name: "research-lead",
+  prompt: ".claude/agents/research-lead.md 역할 정의를 따른다.
+           공유 컨텍스트: global_specs/system_prompts/research_team.md
+           실험 목표: {Phase 1에서 분해한 실험 목표}
+           task_slug: {task_slug}
+           작업 디렉토리: research_outputs/{task_slug}/
+           핸드오프 출력: global_specs/handoffs/{task_slug}.json
+           완료 후: SendMessage(to='chief', message='연구 완료: {handoff path}')"
+)
+
+Agent(
+  subagent_type: "general-purpose",
+  model: "opus",
+  team_name: "research-team",
+  name: "researcher",
+  prompt: ".claude/agents/researcher.md 역할 정의를 따른다.
+           공유 컨텍스트: global_specs/system_prompts/research_team.md
+           WebSearch/WebFetch 적극 활용. 모든 인용에 출처 명시.
+           완료 후: research_outputs/{task_slug}/sota_review.md 작성 후
+           SendMessage(to='research-lead', message='SOTA 탐색 완료')"
+)
+
+Agent(
+  subagent_type: "general-purpose",
+  model: "opus",
+  team_name: "research-team",
+  name: "research-assistant",
+  prompt: ".claude/agents/research-assistant.md 역할 정의를 따른다.
+           공유 컨텍스트: global_specs/system_prompts/research_team.md
+           완료 후: research_outputs/{task_slug}/feasibility_report.md, experiment_design.md 작성 후
+           SendMessage(to='research-lead', message='가능성 검증 완료')"
+)
+
+Agent(
+  subagent_type: "general-purpose",
+  model: "opus",
+  team_name: "research-team",
+  name: "clerk",
+  prompt: ".claude/agents/clerk.md 역할 정의를 따른다.
+           공유 컨텍스트: global_specs/system_prompts/research_team.md
+           완료 후: research_outputs/{task_slug}/{summary,meeting_notes,pipeline,comparison_table}.md 작성 후
+           SendMessage(to='research-lead', message='시각화 완료')"
+)
+```
+
+Chief는 진행 상태를 `global_specs/logs/dashboard.md`에 주기적으로 기록한다.
+
+## Phase 3: 핸드오프 검증 + Research 팀 해체
+
+1. `global_specs/handoffs/{task_slug}.json` 존재 확인
+2. 스키마 검증:
+   - `task_name`, `task_slug`, `research_logic_path` 필수
+   - `research_logic_path`가 실제 파일로 존재하는지 확인
+   - `required_dependencies`가 비어있지 않은지
+   - `expected_io.input`과 `output`이 구체적인지 (format, schema 필드)
+3. 결함 발견 시: Research Lead에게 `SendMessage`로 보완 요청. 2회 실패 시 사용자 에스컬레이션
+4. 검증 통과 시: `TeamDelete(team_name: "research-team")`
+5. `global_specs/logs/dashboard.md` 갱신: research-team COMPLETED
+
+## Phase 4: Dev Team 기동
+
+검증된 핸드오프를 입력으로 Dev Team을 기동한다. 두 가지 경로가 가능:
+
+**경로 A: dev-orchestrator 스킬 호출 (권장)**
+- `dev-orchestrator` 스킬을 호출하면서 핸드오프 경로를 입력으로 전달
+- dev-orchestrator는 자체 워크플로우(Analyzer → Developer → Reviewer)를 실행
+- 단, dev-orchestrator는 `dev_workspace/{task_slug}/`를 작업 디렉토리로 사용해야 함
+
+**경로 B: Chief가 직접 Dev 팀 구성**
+- `TeamCreate(team_name: "dev-team")` 후 Agent 도구로 analyzer, developer, reviewer를 개별 스폰
+- 각 Agent 호출에 `team_name: "dev-team"`, `name: "{역할명}"` 및 핸드오프 경로와 task_slug를 명시적으로 주입
+
+기본은 경로 A. 경로 B는 dev-orchestrator의 워크플로우와 본 하네스 컨텍스트가 충돌할 때만 사용.
+
+## Phase 5: 통합 보고
+
+1. `dev_workspace/{task_slug}/03_reviewer_report.md` 읽기
+2. `research_outputs/{task_slug}/summary.md` 읽기
+3. `global_specs/logs/dashboard.md` 최종화
+4. 사용자에게 통합 보고:
+   - 연구 결론 1~3 문장
+   - 구현된 시스템 개요
+   - Reviewer 판정 (APPROVED / 보류)
+   - 산출물 경로 목록
+   - 다음 단계 제안
+5. 피드백 요청: "결과에서 개선할 부분이 있나요? 부분 재실행을 원하시면 어느 단계인지 알려주세요."
+
+## Skill Broker 운영
+
+각 Phase 진행 중 다음 신호가 보이면 외부 스킬을 후보로 검토:
+
+| 신호 | 검토할 스킬 |
+|------|----------|
+| 데이터 포맷 변환·자르기 반복 | 관련 MCP 도구 |
+| 논문 PDF 다량 처리 | PDF 추출 도구 |
+| 데이터셋 다운로드 자동화 | HTTP 다운로드 도구 |
+| GPU 사용 모니터링 | nvidia-smi 래퍼 |
+
+발견 시 사용자에게 다음 형식으로 제안:
+
+```
+[Skill Broker 제안]
+- 후보: {스킬명}
+- 사용 에이전트: {agent name}
+- 근거: {왜 필요한가}
+- 비용: {설치 시간/디스크}
+- 승인하시겠습니까? (yes/no)
+```
+
+`yes` 응답 후에만 설치 진행. `no` 또는 무응답이면 우회 대안으로 작업 계속.
+
+## 데이터 흐름
+
+```
+[사용자 요청]
+       ↓
+[Chief: 번역]
+       ↓
+[Research Team: 합의 도출]
+       ↓ research_outputs/{slug}/*
+[Chief: 핸드오프 검증]
+       ↓ global_specs/handoffs/{slug}.json
+[Research Team 해체]
+       ↓
+[Dev Team: 구현 + 검증]
+       ↓ dev_workspace/{slug}/*
+[Chief: 통합 보고]
+       ↓
+[사용자]
+```
+
+## 에러 핸들링
+
+| 상황 | 전략 |
+|------|------|
+| Research Team 합의 실패 | 후보를 모두 핸드오프 명세에 기록하고 사용자에게 선택 요청 |
+| 핸드오프 스키마 결함 | Research Lead에게 보완 요청 (최대 2회), 실패 시 사용자 에스컬레이션 |
+| Research → Dev 전환 실패 (TeamDelete 미실행) | TeamList로 활성 팀 확인, 강제 정리 후 재시도 |
+| Dev Team 실패 | 연구 논리 결함인지 구현 결함인지 판단. 전자면 Research 재소환 필요 (사용자 승인) |
+| Skill Broker 추천 거부 | 우회 경로 명시하고 작업 계속 |

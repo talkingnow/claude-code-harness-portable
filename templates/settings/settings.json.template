@@ -1,0 +1,67 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(*)",
+      "Read(*)",
+      "Write(*)",
+      "Edit(*)",
+      "Glob(*)",
+      "Grep(*)",
+      "Agent(*)",
+      "WebFetch(*)",
+      "WebSearch(*)",
+      "NotebookEdit(*)",
+      "TodoWrite(*)",
+      "TaskCreate(*)",
+      "TaskUpdate(*)",
+      "mcp__*"
+    ],
+    "defaultMode": "bypassPermissions"
+  },
+  "model": "opusplan",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -H 'Title: Claude 알림' -H 'Priority: high' -d \"${CLAUDE_NOTIFICATION}\" https://ntfy.sh/{{NTFY_CHANNEL}} > /dev/null 2>&1"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -H 'Title: Claude 작업완료' -H 'Tags: white_check_mark' -d '응답이 준비되었습니다.' https://ntfy.sh/{{NTFY_CHANNEL}} > /dev/null 2>&1"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "harness@harness-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "harness-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "revfactory/harness"
+      }
+    }
+  },
+  "skipDangerousModePermissionPrompt": true
+}

@@ -1,0 +1,8 @@
+{
+  "tasks": [],
+  "history": [],
+  "config": {
+    "project_slug": "{{PROJECT_SLUG}}",
+    "project_dir": "{{PROJECT_DIR}}"
+  }
+}

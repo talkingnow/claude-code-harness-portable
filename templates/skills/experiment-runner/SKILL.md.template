@@ -1,0 +1,270 @@
+# Experiment Runner
+
+{{PROJECT_SLUG}} 실험을 Docker 큐 기반으로 제출·모니터링·관리하는 스킬.
+
+## 최초 설정 (신규 프로젝트)
+
+`init-project.sh` 실행 시 입력한 값이 `.harness.conf`에 저장된다.
+이 스킬은 그 값을 기반으로 동작한다.
+
+Docker 이미지가 없는 경우:
+- 이 스킬을 스킵하고 experiment-runner를 비활성화할 수 있다
+- GPU 없는 환경(로컬 CPU)에서는 실험 규모를 줄여서 직접 실행 권장
+
+**환경 변수 (`.harness.conf`에서 로드):**
+| 변수 | 설명 | 예시 |
+|------|------|------|
+| DOCKER_IMAGE | Docker 이미지명 | myproject_env:latest |
+| GPU_COUNT | GPU 수 | 8 |
+| DATASET_PATH | 호스트 데이터셋 경로 | /data/datasets |
+| MOUNT_PATH | 컨테이너 내 마운트 경로 | /data |
+| RESULTS_PATH | 결과 저장 경로 | /home/user/project/results |
+| EXPERIMENT_ENV_DIR | 큐·런처 디렉토리 | env202308 |
+| EXPERIMENTS_CODE_DIR | 실험 코드 원본 디렉토리 | code |
+
+---
+
+## ⚠ 핵심 불변 규칙: 실험 코드 수정 금지
+
+**한 번이라도 큐에 제출된 실험 코드 폴더는 절대 수정하지 않는다.**
+
+수정 또는 재실험이 필요한 경우:
+1. 기존 실험 폴더를 **새 번호 폴더로 복사**
+2. 복사본에서 수정
+3. 복사본을 큐에 제출
+
+```bash
+# 예: 07번 실험을 수정해야 할 때
+cp -r {{EXPERIMENTS_CODE_DIR}}/07_Training_baseline {{EXPERIMENTS_CODE_DIR}}/12_Training_baseline_v2
+# → {{EXPERIMENTS_CODE_DIR}}/12_.../에서 수정 후 제출
+```
+
+**넘버링 규칙:** `{다음 미사용 번호}_{설명}/`
+- 기존 실험 변형: `12_Training_baseline_v2`, `13_Proposed_Phase1_lambda05` 등 설명 포함
+
+이 규칙을 어기면 이전 실험 결과와의 비교 재현성이 파괴된다.
+
+---
+
+## 아키텍처 이해
+
+### Docker 환경
+
+컨테이너 실행 전 **반드시** `sudo docker ps`로 `{{DOCKER_IMAGE}}` 컨테이너가 실행 중인지 확인한다.
+
+마운트 구조:
+| 호스트 경로 | 컨테이너 경로 | 용도 |
+|-----------|------------|------|
+| `{{DATASET_PATH}}` | `{{MOUNT_PATH}}` | 데이터셋 |
+| `{{EXPERIMENT_ENV_DIR}}/` | `/environment` | experiment_loader + GPU 큐 디렉토리 |
+| `{{RESULTS_PATH}}/` | `/results` | 학습 결과, 체크포인트 |
+| `{{EXPERIMENTS_CODE_DIR}}/` | `/code` | 실험 코드 |
+
+### Experiment Loader 큐 구조
+
+```
+{{EXPERIMENT_ENV_DIR}}/KOR/
+├── task/                    ← 여기에 실험 폴더 복사 = 큐 투입
+│   └── {experiment_name}/   ← 대기 중인 실험 (알파벳 순 처리)
+├── GPU0/current/            ← GPU 0 워커가 실행 중인 실험
+├── GPU1/current/
+│   ...
+└── GPU{N}/current/
+```
+
+**동작 방식:**
+1. `task/`에 실험 폴더가 나타나면 `GPU{gpu}/current/`로 이동
+2. `python {current}/{experiment}/main.py 2>&1 | tee .../t` 실행
+3. 완료(또는 오류) 시 `current/` 폴더 삭제
+
+### 포트 할당
+```python
+args['port'] = str(29500 + int(args['gpu_ids'][0]))
+```
+GPU 0 → 29500, ..., GPU N → 29500+N. 동시 실행 시 충돌 없음.
+
+---
+
+## 사용 시나리오
+
+- "실험 큐에 넣어줘"
+- "GPU 0~N에 실험 제출"
+- "현재 실험 상태 확인"
+- "큐 목록 보여줘"
+- "실험 취소"
+- "07번 실험 수정해서 다시 돌려줘" → **반드시 새 번호 폴더 생성**
+
+---
+
+## Phase 0: 실험 코드 준비 (수정/변형이 필요한 경우)
+
+**기존 실험을 수정해야 할 때의 절차:**
+
+```bash
+# 1. 현재 최대 번호 확인
+ls {{PROJECT_DIR}}/{{EXPERIMENTS_CODE_DIR}}/ | sort
+
+# 2. 새 번호로 복사 (예: 다음 번호가 12라면)
+cp -r {{PROJECT_DIR}}/{{EXPERIMENTS_CODE_DIR}}/07_Training_baseline \
+      {{PROJECT_DIR}}/{{EXPERIMENTS_CODE_DIR}}/12_Training_baseline_v2
+
+# 3. 복사본에서 수정
+# → {{EXPERIMENTS_CODE_DIR}}/12_.../에서만 편집. 원본(07_...) 절대 수정 금지.
+
+# 4. arguments.py의 exp_name도 새 번호로 업데이트
+```
+
+---
+
+## Phase 1: 사전 확인
+
+```bash
+# 실험 코드 폴더 존재 여부
+ls {{PROJECT_DIR}}/{{EXPERIMENTS_CODE_DIR}}/{experiment_dir}/main.py
+
+# 큐 상태
+ls {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/task/
+ls {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/GPU*/current/
+
+# 컨테이너 실행 여부 (핵심)
+sudo docker ps | grep {{PROJECT_SLUG}}_gpu
+```
+
+---
+
+## Phase 2: 실험 제출
+
+### 제출 절차
+
+```bash
+# 실험 코드를 task 큐에 복사 (원본 이동 금지)
+cp -r {{PROJECT_DIR}}/{{EXPERIMENTS_CODE_DIR}}/{experiment_dir} \
+      {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/task/{experiment_name}
+
+# 제출 확인
+ls {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/task/
+```
+
+### 컨테이너가 없을 때 — 백그라운드 실행 (기본)
+
+```
+[안내] {{DOCKER_IMAGE}} 컨테이너가 실행 중이지 않습니다.
+
+  cd {{PROJECT_DIR}}
+  bash {{EXPERIMENT_ENV_DIR}}/launch/launch_8gpu.sh
+
+컨테이너 상태 확인:
+  sudo docker ps | grep {{PROJECT_SLUG}}_gpu
+
+워커 로그:
+  tail -f {{EXPERIMENT_ENV_DIR}}/KOR/loader_gpu0.log
+```
+
+이미 같은 이름의 컨테이너가 있으면:
+```bash
+sudo docker rm -f {{PROJECT_SLUG}}_gpu
+bash {{EXPERIMENT_ENV_DIR}}/launch/launch_8gpu.sh
+```
+
+### 인터랙티브 모드 (디버깅용)
+
+```bash
+bash {{EXPERIMENT_ENV_DIR}}/launch/launch.sh
+# 내부에서:
+python /environment/experiment_loader.py -gpu 0 -project KOR
+```
+
+---
+
+## Phase 3: 상태 모니터링
+
+```bash
+# 대기 중인 실험
+ls -la {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/task/
+
+# 실행 중인 실험
+ls -la {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/GPU*/current/
+
+# 컨테이너 생존
+sudo docker ps | grep {{PROJECT_SLUG}}_gpu
+
+# 실험 로그
+tail -f {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/GPU0/current/{experiment}/t
+```
+
+### 상태 해석
+
+| 위치 | 의미 |
+|------|------|
+| `task/` | 대기 중 |
+| `GPU*/current/` | 실행 중 |
+| 둘 다 없음 | 완료 또는 에러로 삭제됨 |
+| `{{RESULTS_PATH}}/` | 완료된 결과 저장 위치 |
+| `{{EXPERIMENT_ENV_DIR}}/KOR/loader_gpuN.log` | 각 GPU 워커 stdout |
+
+---
+
+## Phase 4: 실험 취소 / 큐 관리
+
+```bash
+# 대기 중인 실험 취소
+rm -rf {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/task/{experiment_name}
+
+# 컨테이너 종료 (실행 중인 실험도 중단됨)
+sudo docker stop {{PROJECT_SLUG}}_gpu
+
+# 큐 전체 초기화
+rm -rf {{PROJECT_DIR}}/{{EXPERIMENT_ENV_DIR}}/KOR/task/*
+```
+
+---
+
+## 사용자 응답 형식
+
+실험 제출 후 항상 다음 정보를 보고한다:
+
+```
+[실험 제출 완료]
+- 실험명: {experiment_name}
+- 소스: {{EXPERIMENTS_CODE_DIR}}/{experiment_dir}/
+- 큐 위치: {{EXPERIMENT_ENV_DIR}}/KOR/task/{experiment_name}/
+- 현재 큐 대기: {N}개
+- 현재 실행 중: GPU{N} — {experiment} (또는 없음)
+- 컨테이너: {실행 중 / 미실행}
+
+로그 확인:
+  tail -f {{EXPERIMENT_ENV_DIR}}/KOR/GPU{gpu}/current/{experiment_name}/t
+
+결과 저장:
+  {{RESULTS_PATH}}/
+```
+
+---
+
+## 주요 경로 참조
+
+| 항목 | 호스트 경로 |
+|------|-----------|
+| 8-GPU 백그라운드 런처 | `{{EXPERIMENT_ENV_DIR}}/launch/launch_8gpu.sh` |
+| 인터랙티브 런처 | `{{EXPERIMENT_ENV_DIR}}/launch/launch.sh` |
+| Experiment Loader | `{{EXPERIMENT_ENV_DIR}}/experiment_loader.py` |
+| 실험 큐 (대기) | `{{EXPERIMENT_ENV_DIR}}/KOR/task/` |
+| 실행 중 폴더 | `{{EXPERIMENT_ENV_DIR}}/KOR/GPU{0-N}/current/` |
+| 워커 로그 | `{{EXPERIMENT_ENV_DIR}}/KOR/loader_gpu{0-N}.log` |
+| 실험 코드 원본 | `{{EXPERIMENTS_CODE_DIR}}/{NN_...}/` (수정 금지) |
+| 결과 디렉토리 | `{{RESULTS_PATH}}/` |
+| 데이터셋 (호스트) | `{{DATASET_PATH}}/` |
+
+---
+
+## 에러 핸들링
+
+| 상황 | 대응 |
+|------|------|
+| `task/`에 넣었지만 실행 안 됨 | `sudo docker ps \| grep {{DOCKER_IMAGE}}` — 없으면 `launch_8gpu.sh` |
+| 이름 충돌 | `sudo docker rm -f {{PROJECT_SLUG}}_gpu` 후 재실행 |
+| `current/`에 있지만 로그 없음 | `t` 파일 생성 전 (5~10초 대기) |
+| 실험 즉시 사라짐 (에러) | `loader_gpuN.log` 확인 |
+| Docker 이미지 없음 | `cd {{EXPERIMENT_ENV_DIR}}/docker && bash build.sh` |
+| `main.py` 없음 | 실험 코드 루트에 `main.py` 필수 |
+| 포트 충돌 | 포트는 `29500 + GPU번호`로 자동 분리됨 |

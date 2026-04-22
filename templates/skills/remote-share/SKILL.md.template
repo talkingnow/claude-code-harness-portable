@@ -1,0 +1,67 @@
+# Remote Share
+
+로컬 파일/폴더를 Google Drive `{{GDRIVE_FOLDER}}/`에 업로드하여 어디서든 접근 가능하게 만드는 전역 스킬.
+
+## 트리거
+- "원격으로 X 확인하고 싶다"
+- "구글 드라이브에 X 올려줘"
+- "원격 폴더에 저장해줘"
+- "X를 원격에서 보고 싶다"
+
+## Google Drive 구조
+```
+{{GDRIVE_FOLDER}}/
+├── INDEX.md              ← 전체 요청 목록 인덱스 (자동 업데이트)
+├── REQ_001_20260421_설명/
+├── REQ_002_20260421_설명/
+...
+```
+
+## 실행 절차
+
+### Step 1: 다음 요청 번호 결정
+```bash
+LAST_NUM=$(rclone lsf {{RCLONE_REMOTE}}:{{GDRIVE_FOLDER}}/ --dirs-only 2>/dev/null \
+  | grep -oP 'REQ_\K[0-9]+' | sort -n | tail -1)
+NEXT_NUM=$(printf '%03d' $((${LAST_NUM:-0} + 1)))
+```
+
+### Step 2: 요청 폴더명 결정
+```bash
+DATE=$(date +%Y%m%d)
+DESC="간단한_설명"  # 요청 내용 기반으로 결정
+REQ_DIR="REQ_${NEXT_NUM}_${DATE}_${DESC}"
+```
+
+### Step 3: 로컬 임시 디렉토리에 파일 준비 후 업로드
+```bash
+TMP_DIR="/tmp/remote_share/${REQ_DIR}"
+mkdir -p "$TMP_DIR"
+cp -r "$SOURCE_PATH" "$TMP_DIR/"
+rclone copy "$TMP_DIR" "{{RCLONE_REMOTE}}:{{GDRIVE_FOLDER}}/${REQ_DIR}/"
+rm -rf "$TMP_DIR"
+```
+
+### Step 4: INDEX.md 업데이트
+```bash
+rclone cat {{RCLONE_REMOTE}}:{{GDRIVE_FOLDER}}/INDEX.md > /tmp/remote_index.md
+echo "| ${NEXT_NUM} | $(date +%Y-%m-%d) | ${DESC} | {{GDRIVE_FOLDER}}/${REQ_DIR}/ |" >> /tmp/remote_index.md
+rclone copyto /tmp/remote_index.md {{RCLONE_REMOTE}}:{{GDRIVE_FOLDER}}/INDEX.md
+rm /tmp/remote_index.md
+```
+
+### Step 5: 완료 보고
+업로드 완료 경로와 포함 파일 목록 출력.
+
+## rclone 설정
+- 설정 파일: `~/.config/rclone/rclone.conf`
+- Remote 이름: `{{RCLONE_REMOTE}}:`
+- 대상 경로: `{{RCLONE_REMOTE}}:{{GDRIVE_FOLDER}}/`
+- 브라우저 접근: https://drive.google.com → {{GDRIVE_FOLDER}} 폴더
+
+## 에러 핸들링
+| 상황 | 대응 |
+|------|------|
+| `{{RCLONE_REMOTE}}:` remote 없음 | rclone listremotes 확인 후 재인증 안내 |
+| 소스 파일 없음 | 경로 재확인 요청 |
+| TOKEN 만료 | rclone이 refresh_token으로 자동 갱신 |

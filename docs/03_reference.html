@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>레퍼런스 — 멀티에이전트 하네스</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--chief:#7c3aed;--cl:#ede9fe;--research:#2563eb;--rl:#dbeafe;--dev:#16a34a;--dl:#dcfce7;--auto:#d97706;--al:#fef3c7;--bg:#f8fafc;--card:#fff;--text:#1e293b;--sub:#64748b;--border:#e2e8f0;--code:#1e293b}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
+a{color:inherit;text-decoration:none}
+.nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:0 2rem}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+.nav-brand{font-weight:700;font-size:1.05rem;color:var(--chief)}
+.nav-links{display:flex;gap:.2rem}
+.nav-links a{padding:.4rem .8rem;border-radius:6px;font-size:.875rem;font-weight:500;color:var(--sub);transition:all .2s}
+.nav-links a:hover{background:#f1f5f9;color:var(--text)}
+.nav-links a.active{background:var(--cl);color:var(--chief)}
+.ph{background:linear-gradient(135deg,#0891b2,var(--research));color:#fff;padding:3rem 2rem;text-align:center}
+.ph h1{font-size:2rem;font-weight:700;margin-bottom:.4rem}
+.ph p{opacity:.85;font-size:1rem}
+.sec{padding:3rem 2rem}
+.inner{max-width:1200px;margin:0 auto}
+/* FILTER TABS */
+.filter-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:2rem}
+.ftab{padding:.45rem 1rem;border-radius:99px;font-size:.85rem;font-weight:600;cursor:pointer;border:2px solid var(--border);background:var(--card);color:var(--sub);transition:all .2s}
+.ftab:hover{border-color:var(--chief);color:var(--chief)}
+.ftab.active{background:var(--chief);color:#fff;border-color:var(--chief)}
+/* CARDS GRID */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.25rem}
+.acard{background:var(--card);border-radius:14px;border:1px solid var(--border);overflow:hidden;transition:transform .2s,box-shadow .2s;cursor:pointer}
+.acard:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.07)}
+.acard-top{padding:1.25rem;border-bottom:1px solid var(--border)}
+.acard-color{height:4px;margin:-1.25rem -1.25rem 1rem;border-radius:0}
+.card-icon-row{display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem}
+.card-emoji{font-size:1.75rem}
+.card-name{font-weight:700;font-size:1rem}
+.card-type-badge{margin-left:auto;padding:.15rem .55rem;border-radius:99px;font-size:.7rem;font-weight:700}
+.card-desc{font-size:.85rem;color:var(--sub);line-height:1.6}
+.io-row{display:flex;gap:.5rem;margin-top:.75rem;font-size:.78rem;flex-wrap:wrap}
+.io-item{padding:.2rem .55rem;border-radius:5px;display:flex;align-items:center;gap:.25rem}
+.io-in{background:#f1f5f9;color:#475569}.io-out{background:var(--dl);color:#166534}
+.domain-badge{display:inline-block;margin-top:.5rem;padding:.15rem .55rem;border-radius:4px;font-size:.72rem;font-weight:600}
+.dom-yes{background:#fee2e2;color:#991b1b}.dom-no{background:var(--dl);color:#166534}
+.acard-body{display:none;padding:1.25rem;border-top:1px solid var(--border)}
+.acard.open .acard-body{display:block}
+.acard-body ul{padding-left:1.2rem;font-size:.85rem;line-height:2;color:var(--text)}
+.expand-hint{text-align:right;font-size:.75rem;color:var(--sub);padding:.4rem 1.25rem;border-top:1px solid var(--border)}
+/* TRIGGER TABLE */
+.trigger-table{width:100%;border-collapse:collapse;font-size:.875rem;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--border)}
+.trigger-table th{background:#f8fafc;padding:.8rem 1rem;text-align:left;font-weight:600;font-size:.8rem;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}
+.trigger-table td{padding:.75rem 1rem;border-top:1px solid var(--border)}
+.trigger-table tr:hover td{background:#f8fafc}
+.trigger-ex{font-family:'JetBrains Mono',monospace;font-size:.8rem;background:var(--code);color:#a5f3fc;padding:.15rem .5rem;border-radius:4px;display:inline-block}
+/* BADGE */
+.badge{padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600}
+.bc{background:var(--cl);color:var(--chief)}.br{background:var(--rl);color:var(--research)}.bd{background:var(--dl);color:var(--dev)}.ba{background:var(--al);color:var(--auto)}
+footer{text-align:center;padding:1.75rem;color:var(--sub);font-size:.82rem;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">🤖 Harness Portable</div>
+    <div class="nav-links">
+      <a href="index.html">홈</a>
+      <a href="01_architecture.html">아키텍처</a>
+      <a href="02_install.html">설치 가이드</a>
+      <a href="03_reference.html" class="active">레퍼런스</a>
+      <a href="04_workflow.html">워크플로우</a>
+    </div>
+  </div>
+</nav>
+
+<div class="ph">
+  <h1>📖 에이전트 & 스킬 레퍼런스</h1>
+  <p>각 에이전트와 스킬의 역할, 입출력, 트리거 키워드를 한눈에 확인하세요</p>
+</div>
+
+<section class="sec">
+  <div class="inner">
+    <div class="filter-tabs">
+      <button class="ftab active" onclick="filter('all')">전체</button>
+      <button class="ftab" onclick="filter('chief')">👑 Chief</button>
+      <button class="ftab" onclick="filter('research')">🔬 Research Team</button>
+      <button class="ftab" onclick="filter('dev')">💻 Dev Team</button>
+      <button class="ftab" onclick="filter('skill')">⚡ 스킬</button>
+      <button class="ftab" onclick="filter('auto')">⏰ 자동화</button>
+    </div>
+
+    <div class="cards-grid" id="cards">
+
+      <!-- Chief Orchestrator (agent+skill) -->
+      <div class="acard" data-cat="chief skill" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:linear-gradient(90deg,var(--chief),#4f46e5)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">👑</span>
+            <span class="card-name">Chief Orchestrator</span>
+            <span class="card-type-badge bc">스킬+에이전트</span>
+          </div>
+          <div class="card-desc">사용자 요청을 Research/Dev 목표로 번역하고, 팀 간 핸드오프를 감독하며, Skill Broker 역할을 수행하는 총괄 지휘관</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 자연어 요청</span>
+            <span class="io-item io-out">📤 handoffs/slug.json</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li><strong>Translator</strong>: 요구사항을 실험 목표 + 소프트웨어 요구사항으로 분해</li>
+            <li><strong>Visualizer</strong>: dashboard.md로 팀 진행 상태 추적</li>
+            <li><strong>Skill Broker</strong>: 효율 향상 도구 탐색 → 사용자 승인 후 설치</li>
+            <li><strong>Synchronizer</strong>: 핸드오프 JSON 스키마 검증 후 Dev 기동</li>
+            <li>순수 구현 요청 시 Phase 2~3 건너뛰고 Dev Team 직행</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Research Lead -->
+      <div class="acard" data-cat="research" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--research)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">🎯</span>
+            <span class="card-name">Research Lead</span>
+            <span class="card-type-badge br">에이전트</span>
+          </div>
+          <div class="card-desc">토론 조율, 최종 방향성 확정, 핸드오프 명세서 작성 책임자. Research Team의 리더</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 Chief의 실험 목표</span>
+            <span class="io-item io-out">📤 research_plan.md</span>
+            <span class="io-item io-out">📤 handoffs/slug.json</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>Researcher(이론)와 Research Asst.(실험 가능성) 의견 중재</li>
+            <li>3라운드 이상 평행선 시: 양안을 핸드오프에 남기고 사용자 판단 요청</li>
+            <li>직접 논문을 읽거나 코드를 분석하지 않음 (판단과 합의에 집중)</li>
+            <li>Clerk에게 시각화 대상 지시</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Researcher -->
+      <div class="acard" data-cat="research" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--research)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">📖</span>
+            <span class="card-name">Researcher</span>
+            <span class="card-type-badge br">에이전트</span>
+          </div>
+          <div class="card-desc">SOTA 논문·Novelty 기법 탐색 전문가. NotebookLM을 1순위 도구로 사용하여 할루시네이션 없는 분석 수행</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 Lead의 연구 질문</span>
+            <span class="io-item io-out">📤 sota_review.md</span>
+            <span class="io-item io-out">📤 references.md</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>1순위: NotebookLM — 논문 원문 근거 분석</li>
+            <li>2순위: WebSearch/WebFetch — 후보 탐색</li>
+            <li>신뢰도 태그 필수: [NLM-VERIFIED] / [NLM-INFERRED] / [RESEARCHER-INFERENCE]</li>
+            <li>인용 그래프 추적으로 맥락 파악</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Research Assistant -->
+      <div class="acard" data-cat="research" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--research)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">🧪</span>
+            <span class="card-name">Research Assistant</span>
+            <span class="card-type-badge br">에이전트</span>
+          </div>
+          <div class="card-desc">이론 제안에 대해 실제 데이터·환경 적용 가능성을 즉각 피드백. 추상 가설을 실행 가능한 실험 설계로 변환</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 Researcher의 가설</span>
+            <span class="io-item io-out">📤 feasibility_report.md</span>
+            <span class="io-item io-out">📤 experiment_design.md</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>데이터 가용성·포맷 호환성·계산 자원 추정</li>
+            <li>"할 수 있다/없다"로 끝내지 않음 — 조건과 대안 명시</li>
+            <li>불가능 판정 시 Lead에 에스컬레이션</li>
+            <li>실험 설계 형식: 데이터·모델·학습·평가·자원 추정·위험요소</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Clerk -->
+      <div class="acard" data-cat="research" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:#60a5fa"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">✏️</span>
+            <span class="card-name">Clerk</span>
+            <span class="card-type-badge br">에이전트</span>
+          </div>
+          <div class="card-desc">회의록 정리·시각화·참고문헌 정리 담당 서기. 합의된 결론만 기록하며 새 분석을 추가하지 않음</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 Lead의 시각화 지시</span>
+            <span class="io-item io-out">📤 summary.md</span>
+            <span class="io-item io-out">📤 pipeline.md</span>
+            <span class="io-item io-out">📤 comparison_table.md</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>비교표: Markdown 표</li>
+            <li>파이프라인: Mermaid 다이어그램</li>
+            <li>결과 차트: HTML + Chart.js (단일 파일)</li>
+            <li>React/Vue 등 복잡한 빌드 시스템 사용 안 함</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Analyzer -->
+      <div class="acard" data-cat="dev" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--dev)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">🔍</span>
+            <span class="card-name">Analyzer</span>
+            <span class="card-type-badge bd">에이전트</span>
+          </div>
+          <div class="card-desc">코드베이스 탐색 및 요구사항 분석 전문가. Developer가 즉시 구현에 착수할 수 있도록 상세 분석 문서 작성</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 작업 요청</span>
+            <span class="io-item io-out">📤 01_analyzer_analysis.md</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음 (범용)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>관련 파일 목록, 영향 범위, 구현 힌트 포함</li>
+            <li>모노레포: 공유 패키지 우선 탐색</li>
+            <li>변경 제안하지 않음 — 분석과 현황 파악에만 집중</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Developer -->
+      <div class="acard" data-cat="dev" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--dev)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">⚙️</span>
+            <span class="card-name">Developer</span>
+            <span class="card-type-badge bd">에이전트</span>
+          </div>
+          <div class="card-desc">Analyzer 분석 기반으로 코드 작성·수정·리팩토링. 요청된 것만 구현하며 자의적 추가 없음</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 01_analyzer_analysis.md</span>
+            <span class="io-item io-out">📤 코드 변경</span>
+            <span class="io-item io-out">📤 02_developer_summary.md</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음 (범용)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>기존 컨벤션(네이밍·들여쓰기·파일 구조) 준수</li>
+            <li>보안 취약점(XSS·SQL injection 등) 도입 금지</li>
+            <li>React/Next.js, React Native, Python 등 멀티 스택 지원</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- Reviewer -->
+      <div class="acard" data-cat="dev" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:#059669"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">✅</span>
+            <span class="card-name">Reviewer</span>
+            <span class="card-type-badge bd">에이전트</span>
+          </div>
+          <div class="card-desc">Developer 구현을 원본 요구사항과 대조 검증. BLOCKER / MAJOR / MINOR 중요도로 이슈 분류</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 원본 요청 + 구현 결과</span>
+            <span class="io-item io-out">📤 03_reviewer_report.md</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음 (범용)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>OWASP Top 10 기준 보안 검토</li>
+            <li>BLOCKER가 없으면 Developer에게 승인 메시지</li>
+            <li>모노레포 크로스 플랫폼 정합성 확인</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- dev-orchestrator skill -->
+      <div class="acard" data-cat="skill dev" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:linear-gradient(90deg,var(--dev),#0891b2)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">💻</span>
+            <span class="card-name">dev-orchestrator</span>
+            <span class="card-type-badge bd">스킬</span>
+          </div>
+          <div class="card-desc">Analyzer→Developer→Reviewer 3인 Dev 팀을 조율하는 스킬. 순수 소프트웨어 변경 작업에 직접 호출</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 작업 요청</span>
+            <span class="io-item io-out">📤 dev_workspace/ 산출물</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음 (범용)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>기능 추가, 버그 수정, 리팩토링, 코드 리뷰 요청 시 사용</li>
+            <li>Phase 0: 기존 dev_workspace/ 확인 후 실행 모드 결정</li>
+            <li>새 작업 요청 시 기존 workspace를 타임스탬프로 백업</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- research-team skill -->
+      <div class="acard" data-cat="skill research" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--research)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">🔬</span>
+            <span class="card-name">research-team</span>
+            <span class="card-type-badge br">스킬</span>
+          </div>
+          <div class="card-desc">4인 연구팀 실행 매뉴얼. 구현이 필요 없는 순수 연구 작업에 단독 호출 가능</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 task_slug + 주제</span>
+            <span class="io-item io-out">📤 research_outputs/{slug}/</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>4인 Shared Context 팀 — 회의실 모델</li>
+            <li>산출물: sota_review.md, feasibility_report.md, experiment_design.md, summary.md 등</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- notebooklm-research skill -->
+      <div class="acard" data-cat="skill research" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:#0891b2"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">📚</span>
+            <span class="card-name">notebooklm-research</span>
+            <span class="card-type-badge" style="background:#cffafe;color:#0891b2">스킬</span>
+          </div>
+          <div class="card-desc">nlm CLI를 통한 4-Phase 구조화 리서치. INIT→RESEARCH→GENERATE→EXPORT 자동화</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 소스 목록 (URL/arXiv/PDF)</span>
+            <span class="io-item io-out">📤 Briefing Doc, Study Guide</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음 (범용)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>Phase 1 INIT: 인증 확인, 노트북 생성</li>
+            <li>Phase 2 RESEARCH: 소스 추가 + 딥 리서치 실행</li>
+            <li>Phase 3 GENERATE: Briefing Doc + Q&A 루프</li>
+            <li>Phase 4 EXPORT: research_outputs/{slug}/nlm/에 저장</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- experiment-runner skill -->
+      <div class="acard" data-cat="skill auto" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--auto)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">🐳</span>
+            <span class="card-name">experiment-runner</span>
+            <span class="card-type-badge ba">스킬</span>
+          </div>
+          <div class="card-desc">Docker 큐 기반 실험 제출·모니터링·관리. GPU별 병렬 실행, 실험 코드 불변성 원칙 적용</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 실험 코드 폴더</span>
+            <span class="io-item io-out">📤 results/{결과}</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부 (경로 설정)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>핵심 불변 규칙: 실험 코드 수정 시 반드시 새 번호 폴더로 복사</li>
+            <li>큐 구조: task/ → GPU{N}/current/ → 완료 시 삭제</li>
+            <li>포트: GPU 0→29500, GPU 7→29507 자동 분리</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- daily-research-runner skill -->
+      <div class="acard" data-cat="skill auto" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:var(--auto)"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">⏰</span>
+            <span class="card-name">daily-research-runner</span>
+            <span class="card-type-badge ba">스킬</span>
+          </div>
+          <div class="card-desc">매일 지정 시간에 research_queue.json의 pending 항목을 자동 실행. 큐 비면 현황 분석 후 주제 자동 생성</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 crontab 트리거</span>
+            <span class="io-item io-out">📤 logs/{date}_summary.md</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부 (경로)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>큐 관리: research_queue.json (pending/running/completed/failed)</li>
+            <li>stuck running 항목 2시간 초과 시 자동 failed 처리</li>
+            <li>수동 실행: <code style="font-family:'JetBrains Mono',monospace">~/.claude/skills/daily-research-runner/run.sh</code></li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- remote-share skill -->
+      <div class="acard" data-cat="skill auto" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:#0891b2"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">☁️</span>
+            <span class="card-name">remote-share</span>
+            <span class="card-type-badge" style="background:#cffafe;color:#0891b2">스킬</span>
+          </div>
+          <div class="card-desc">로컬 파일/폴더를 Google Drive에 업로드하여 원격에서 접근 가능하게 만드는 전역 스킬</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 파일/폴더 경로</span>
+            <span class="io-item io-out">📤 Google Drive REQ_XXX/</span>
+          </div>
+          <span class="domain-badge dom-yes">도메인 종속: 일부 (Drive 폴더명)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>순차 번호: REQ_001, REQ_002 ... 자동 증가</li>
+            <li>INDEX.md 자동 업데이트</li>
+            <li>rclone copy로 업로드 (트랜스퍼 버퍼 최적화)</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+      <!-- nlm-reauth skill -->
+      <div class="acard" data-cat="skill" onclick="this.classList.toggle('open')">
+        <div class="acard-top">
+          <div class="acard-color" style="background:#64748b"></div>
+          <div class="card-icon-row">
+            <span class="card-emoji">🔑</span>
+            <span class="card-name">nlm-reauth</span>
+            <span class="card-type-badge" style="background:#f1f5f9;color:#64748b">스킬</span>
+          </div>
+          <div class="card-desc">NotebookLM (nlm) 인증이 만료됐을 때 3단계 자동 복구 절차를 제공하는 유틸리티 스킬</div>
+          <div class="io-row">
+            <span class="io-item io-in">📥 인증 오류 감지</span>
+            <span class="io-item io-out">📤 갱신된 auth.json</span>
+          </div>
+          <span class="domain-badge dom-no">도메인 종속: 없음 (범용)</span>
+        </div>
+        <div class="acard-body">
+          <ul>
+            <li>Layer 1: CSRF/Session Refresh (자동)</li>
+            <li>Layer 2: Token Reload from disk (자동)</li>
+            <li>Layer 3: Headless Chrome 재인증 (반자동)</li>
+            <li>세션 유효 시간: 약 20분</li>
+          </ul>
+        </div>
+        <div class="expand-hint">클릭하여 상세 ▾</div>
+      </div>
+
+    </div><!-- cards-grid -->
+  </div>
+</section>
+
+<!-- TRIGGER TABLE -->
+<section class="sec" style="background:#f1f5f9;padding-top:0">
+  <div class="inner">
+    <h2 style="font-size:1.4rem;font-weight:700;margin-bottom:.35rem">⚡ 스킬 트리거 키워드</h2>
+    <p style="color:var(--sub);margin-bottom:1.5rem;font-size:.9rem">이런 말을 하면 해당 스킬이 자동으로 활성화됩니다</p>
+    <table class="trigger-table">
+      <thead><tr><th>스킬</th><th>트리거 키워드/표현</th><th>예시 입력</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="badge bc">chief-orchestrator</span></td>
+          <td>연구+구현 통합, 도메인 키워드 포함 요청</td>
+          <td><span class="trigger-ex">"~를 연구하고 구현해줘"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge bd">dev-orchestrator</span></td>
+          <td>기능 추가, 버그 수정, 리팩토링, 코드 리뷰</td>
+          <td><span class="trigger-ex">"~기능 추가해줘"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge br">research-team</span></td>
+          <td>SOTA 정리, 논문 조사, 연구 요청</td>
+          <td><span class="trigger-ex">"SOTA 정리해줘"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge" style="background:#cffafe;color:#0891b2">notebooklm-research</span></td>
+          <td>notebooklm으로 조사, nlm 리서치, 논문 NotebookLM에</td>
+          <td><span class="trigger-ex">"nlm으로 이 논문 분석해줘"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge ba">experiment-runner</span></td>
+          <td>실험 제출, 큐에 넣어줘, GPU에 실험</td>
+          <td><span class="trigger-ex">"GPU 0~3에 실험 제출해줘"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge ba">daily-research-runner</span></td>
+          <td>데일리 리서치, 리서치 큐, 자동 리서치</td>
+          <td><span class="trigger-ex">"리서치 큐 현황 보여줘"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge" style="background:#cffafe;color:#0891b2">remote-share</span></td>
+          <td>구글 드라이브에 올려줘, 원격에서 보고 싶다</td>
+          <td><span class="trigger-ex">"results/ 폴더 드라이브에 올려줘"</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <a href="02_install.html" style="color:var(--chief)">← 설치 가이드</a> &nbsp;|&nbsp;
+  <a href="04_workflow.html" style="color:var(--chief)">워크플로우 →</a>
+</footer>
+
+<script>
+function filter(cat){
+  document.querySelectorAll('.ftab').forEach(t=>t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.querySelectorAll('.acard').forEach(card=>{
+    if(cat==='all'||card.dataset.cat.includes(cat)){card.style.display='';} else {card.style.display='none';}
+  });
+}
+</script>
+</body>
+</html>

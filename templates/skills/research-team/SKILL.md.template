@@ -1,0 +1,154 @@
+---
+name: research-team
+description: "{{DOMAIN}} 연구를 위한 4인 연구팀 실행 매뉴얼. Lead·Researcher·Research Assistant·Clerk가 단일 컨텍스트를 공유하며 난상토론으로 가설을 합의·시각화·핸드오프 명세화한다. Chief Orchestrator가 호출하지만, 연구 단독 작업 시 직접 호출도 가능."
+---
+
+# Research Team
+
+{{DOMAIN}} 연구를 합의 기반으로 수행하는 4인 팀의 실행 스킬. Chief Orchestrator의 Phase 2에서 호출되거나, 구현이 필요 없는 순수 연구 작업에 단독으로 호출된다.
+
+## 실행 모드: 에이전트 팀 (Shared Context)
+
+4명이 단일 컨텍스트를 공유하며 즉각 피드백·난상토론을 수행한다. 파편화된 서브태스크가 아닌 회의실 모델.
+
+## 팀 구성
+
+| 팀원 | 역할 | 주요 출력 |
+|------|------|---------|
+| research-lead | 토론 조율, 최종 결정, 핸드오프 작성 | `research_plan.md`, `handoffs/{slug}.json` |
+| researcher | SOTA·논문 탐색, 가설 제안 | `sota_review.md`, `references.md` |
+| research-assistant | 실험 가능성 검증, 설계 구체화 | `feasibility_report.md`, `experiment_design.md` |
+| clerk | 시각화, 회의록, 요약 | `meeting_notes.md`, `summary.md`, `pipeline.md` |
+
+전체 4명은 `general-purpose` 타입, `model: "opus"`.
+
+## 사전 조건
+
+- `task_slug`가 결정되어 있어야 함 (Chief가 부여하거나 단독 호출 시 사용자가 제공)
+- `research_outputs/{task_slug}/` 디렉토리가 비어있거나, 부분 재실행이면 기존 산출물이 존재
+- 공유 컨텍스트: `global_specs/system_prompts/research_team.md`
+
+## Phase 0: 컨텍스트 확인
+
+1. `research_outputs/{task_slug}/` 존재 여부 확인
+2. 부분 재실행 모드 판별:
+   - 기존 산출물 + 사용자/Chief가 특정 부분 수정 요청 → 해당 에이전트만 재호출
+   - 기존 산출물 + 새 작업 → `research_outputs/{task_slug}_{timestamp}/`로 백업
+
+## Phase 1: 작업 등록
+
+```
+TaskCreate(tasks: [
+  { title: "SOTA 탐색", assignee: "researcher" },
+  { title: "실험 가능성 검증", assignee: "research-assistant", depends_on: ["SOTA 탐색"] },
+  { title: "토론 합의", assignee: "research-lead", depends_on: ["실험 가능성 검증"] },
+  { title: "시각화", assignee: "clerk", depends_on: ["토론 합의"] },
+  { title: "핸드오프 명세 작성", assignee: "research-lead", depends_on: ["시각화"] }
+])
+```
+
+## Phase 2: 팀 생성
+
+### Step 1: 팀 생성
+```
+TeamCreate(
+  team_name: "research-team",
+  description: "{{DOMAIN}} 연구 합의 팀 — task_slug: {task_slug}"
+)
+```
+
+### Step 2: 멤버 스폰 (Agent 도구로 개별 기동)
+```
+Agent(subagent_type: "general-purpose", model: "opus",
+      team_name: "research-team", name: "research-lead",
+      prompt: "...")
+
+Agent(subagent_type: "general-purpose", model: "opus",
+      team_name: "research-team", name: "researcher",
+      prompt: "...")
+
+Agent(subagent_type: "general-purpose", model: "opus",
+      team_name: "research-team", name: "research-assistant",
+      prompt: "...")
+
+Agent(subagent_type: "general-purpose", model: "opus",
+      team_name: "research-team", name: "clerk",
+      prompt: "...")
+```
+
+각 멤버 프롬프트의 공통 골격:
+
+```
+당신은 {agent_name} 에이전트입니다.
+역할 정의: .claude/agents/{agent_name}.md
+공유 컨텍스트: global_specs/system_prompts/research_team.md
+작업 디렉토리: research_outputs/{task_slug}/
+실험 목표: {목표}
+완료 보고: SendMessage(to="research-lead", message="{단계명} 완료")
+```
+
+## Phase 3: 토론 라운드
+
+팀원들이 자체 조율하며 다음 흐름을 따른다:
+
+1. **R1 — 탐색**: Researcher가 SOTA 후보 N개를 `sota_review.md`에 작성 후 Lead와 Assistant에게 알림
+2. **R2 — 검증**: Assistant가 각 후보의 실험 가능성을 검토하고 `feasibility_report.md` 작성. 부정 피드백은 Researcher에게 즉시 전달
+3. **R3 — 정교화**: Researcher가 피드백을 반영하여 가설 수정. 필요 시 R2로 복귀 (최대 3라운드)
+4. **R4 — 합의**: Lead가 합의안 또는 후보 결정을 `experiment_design.md`로 정리
+
+토론이 3라운드 후에도 평행선이면 Lead가 양안을 모두 후보로 기록하고 다음 Phase로 넘어간다.
+
+## Phase 4: 시각화
+
+Clerk가 합의된 결과를 시각화한다:
+- `meeting_notes.md`: 토론 라운드별 요약
+- `summary.md`: 1페이지 Dev Team용 요약
+- `pipeline.md`: Mermaid 다이어그램으로 데이터/모델/평가 흐름 표현
+- `comparison_table.md`: 후보 기법 비교 (Markdown 표)
+
+복잡한 빌드 시스템 사용 금지. CDN 로드 가능한 단일 HTML/Markdown만 허용.
+
+## Phase 5: 핸드오프 명세 작성
+
+Lead가 `global_specs/handoffs/{task_slug}.json` 작성. 스키마는 `global_specs/handoffs/template.json` 참조.
+
+필수 필드:
+- `task_name`, `task_slug`
+- `research_logic_path`: 실제 존재하는 파일 경로
+- `required_dependencies`: 비어있지 않음
+- `expected_io.input` / `expected_io.output`: 구체적 (format, schema)
+- `success_criteria.primary_metric`
+
+## Phase 6: 완료 보고
+
+Lead가 호출자(Chief 또는 사용자)에게 다음을 보고:
+- 합의된 실험 설계 요약
+- 산출물 경로 목록
+- 핸드오프 명세 경로
+- 미해결 사안 또는 가정
+
+## 데이터 흐름
+
+```
+[Lead: 목표 수령]
+       ↓
+[Researcher: 탐색] ←→ [Assistant: 검증]  (반복)
+       ↓
+[Lead: 합의/결정]
+       ↓
+[Clerk: 시각화]
+       ↓
+[Lead: 핸드오프 명세 작성]
+       ↓
+[호출자에게 보고]
+```
+
+## 에러 핸들링
+
+| 상황 | 전략 |
+|------|------|
+| Researcher 탐색 결과 없음 | 검색 범위를 인접 도메인으로 확장. WebSearch 불가 시 도메인 지식만으로 진행하되 "출처 없음" 표기 |
+| Assistant가 모든 후보 거부 | 작업 범위 축소 또는 데이터 합성 옵션 검토 |
+| 토론 3라운드 후 미합의 | 양안 후보 기록 후 호출자에게 선택 요청 |
+| Clerk 시각화 도구 실패 | Markdown만으로 fallback 출력 |
+| 핸드오프 스키마 검증 실패 | Lead가 스스로 보완. Chief 호출 시 Chief의 검증 단계가 추가 차단 |

@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+# daily-research-runner/run.sh
+# 매일 오전 08:00 crontab에서 호출. 큐의 첫 pending 항목을 헤비 리서치로 실행.
+# 큐가 비어있으면 실험 현황을 분석하여 주제를 자동 생성 후 즉시 실행.
+
+set -euo pipefail
+
+export PATH="{{CLAUDE_BIN_DIR}}:$PATH"
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+QUEUE_FILE="$SKILL_DIR/research_queue.json"
+LOG_DIR="$SKILL_DIR/logs"
+PROJECT_DIR="{{PROJECT_DIR}}"
+mkdir -p "$LOG_DIR"
+DATE=$(date +%Y-%m-%d)
+RUN_LOG="$LOG_DIR/${DATE}_run.log"
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$RUN_LOG"; }
+
+# ── stuck running 항목 자동 복구 ─────────────────────────────────────────────
+python3 -c "
+import json, datetime
+path = '$QUEUE_FILE'
+q = json.load(open(path))
+now = datetime.datetime.utcnow()
+for t in q['tasks']:
+    if t['status'] == 'running' and t.get('started_at'):
+        started = datetime.datetime.fromisoformat(t['started_at'].replace('Z',''))
+        if (now - started).total_seconds() > 7200:  # 2시간 초과 시 실패 처리
+            t['status'] = 'failed'
+            t['completed_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+            print(f'[RECOVER] {t[\"id\"]} → failed (stuck > 2h)')
+with open(path, 'w') as f:
+    json.dump(q, f, ensure_ascii=False, indent=2)
+" 2>/dev/null || true
+
+# ── 큐에서 첫 번째 pending 항목 추출 ──────────────────────────────────────
+TASK_JSON=$(python3 -c "
+import json, sys
+q = json.load(open('$QUEUE_FILE'))
+for t in q['tasks']:
+    if t['status'] == 'pending':
+        print(json.dumps(t))
+        sys.exit(0)
+" 2>/dev/null || true)
+
+# ── 큐가 비어있으면 주제 자동 생성 ────────────────────────────────────────
+if [ -z "$TASK_JSON" ]; then
+    log "큐에 pending 항목 없음. 실험 현황 분석 후 주제 자동 생성..."
+
+    # 완료된 리서치 이력 수집
+    HISTORY=$(python3 -c "
+import json
+q = json.load(open('$QUEUE_FILE'))
+items = q.get('history', [])[:5]
+for t in items:
+    print(f\"- {t['id']}: {t['topic'][:80]}\")
+" 2>/dev/null || echo "없음")
+
+    # 현재 실험 주요 지표 현황 수집
+    METRIC_SUMMARY=$(for dir in $PROJECT_DIR/{{RESULTS_GLOB}}; do
+        exp=$(basename $(dirname "$dir") 2>/dev/null || true)
+        metric=$(tail -1 "${dir}metric.txt" 2>/dev/null | grep -oP '[\d.]+' | tail -1 || true)
+        [ -n "$metric" ] && echo "- $exp: ${metric}"
+    done 2>/dev/null | sort | tail -10 || echo "없음")
+
+    # 현재 실행 중인 실험 수집
+    RUNNING=$(python3 -c "
+import json
+q = json.load(open('$QUEUE_FILE'))
+items = [t for t in q['tasks'] if t['status'] == 'running']
+for t in items:
+    print(f\"- {t['id']}: {t['topic'][:80]}\")
+" 2>/dev/null || echo "없음")
+
+    AUTO_PROMPT="당신은 {{PROJECT_SLUG}}({{DOMAIN}}) 연구팀의 리서치 플래너입니다.
+
+## 현재 실험 주요 지표 현황 (최신)
+${METRIC_SUMMARY}
+
+## 최근 완료된 리서치 주제 (중복 금지)
+${HISTORY}
+
+## 현재 진행 중인 리서치
+${RUNNING}
+
+## 지시사항
+위 현황을 바탕으로 **지금 당장 탐구해야 할 가장 가치 있는 리서치 주제 1개**를 선정하라.
+
+선정 기준:
+1. 완료된 리서치와 중복되지 않을 것
+2. 현재 실험 결과에서 발견된 약점을 개선하는 방향
+3. 구현 가능성이 높고 {{PROJECT_SLUG}}에 직접 적용 가능한 주제
+
+반드시 아래 JSON 형식만 출력하라 (다른 텍스트 없이):
+{
+  \"id\": \"영문소문자_언더스코어_고유ID\",
+  \"task_slug\": \"영문소문자_언더스코어\",
+  \"topic\": \"한국어로 상세한 리서치 주제 설명 (2~3문장)\"
+}"
+
+    log "Claude로 주제 자동 생성 중..."
+    AUTO_TASK_JSON=$(cd "$PROJECT_DIR" && {{CLAUDE_BIN}} --print "$AUTO_PROMPT" 2>/dev/null | grep -o '{.*}' | python3 -c "
+import json, sys
+raw = sys.stdin.read().strip()
+try:
+    obj = json.loads(raw)
+    obj['project_dir'] = '$PROJECT_DIR'
+    obj['skill'] = 'research-team'
+    obj['status'] = 'pending'
+    obj['scheduled_for'] = None
+    obj['started_at'] = None
+    obj['completed_at'] = None
+    obj['report_path'] = None
+    print(json.dumps(obj))
+except Exception as e:
+    print('ERROR: ' + str(e), file=sys.stderr)
+" 2>/dev/null || true)
+
+    if [ -z "$AUTO_TASK_JSON" ]; then
+        log "주제 자동 생성 실패. 종료."
+        exit 0
+    fi
+
+    AUTO_ID=$(echo "$AUTO_TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])" 2>/dev/null || true)
+    AUTO_TOPIC=$(echo "$AUTO_TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['topic'])" 2>/dev/null || true)
+
+    # 큐에 추가
+    python3 -c "
+import json
+path = '$QUEUE_FILE'
+q = json.load(open(path))
+task = json.loads('''$AUTO_TASK_JSON''')
+q['tasks'].append(task)
+with open(path, 'w') as f:
+    json.dump(q, f, ensure_ascii=False, indent=2)
+"
+    log "자동 생성된 주제: [$AUTO_ID] $AUTO_TOPIC"
+
+    TASK_JSON="$AUTO_TASK_JSON"
+fi
+
+TASK_ID=$(echo    "$TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+TASK_SLUG=$(echo  "$TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['task_slug'])")
+TASK_TOPIC=$(echo "$TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['topic'])")
+TASK_SKILL=$(echo "$TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['skill'])")
+PROJECT_DIR=$(echo "$TASK_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['project_dir'])")
+
+REPORT_FILE="$LOG_DIR/${DATE}_${TASK_ID}_report.md"
+
+log "========================================"
+log "작업 시작: $TASK_ID"
+log "주제: $TASK_TOPIC"
+log "스킬: $TASK_SKILL"
+log "프로젝트: $PROJECT_DIR"
+log "========================================"
+
+# ── started_at 갱신 ───────────────────────────────────────────────────────
+STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+python3 -c "
+import json
+path = '$QUEUE_FILE'
+q = json.load(open(path))
+for t in q['tasks']:
+    if t['id'] == '$TASK_ID':
+        t['status'] = 'running'
+        t['started_at'] = '$STARTED_AT'
+        t['scheduled_for'] = '$STARTED_AT'
+        break
+with open(path, 'w') as f:
+    json.dump(q, f, ensure_ascii=False, indent=2)
+"
+
+# ── claude --print 로 헤비 리서치 실행 ────────────────────────────────────
+PROMPT="research-team 스킬을 사용하여 다음 주제에 대해 헤비 리서치를 수행하라.
+
+task_slug: ${TASK_SLUG}
+주제: ${TASK_TOPIC}
+
+요구사항:
+- notebooklm-research 스킬로 deep 모드 딥 리서치 포함
+- 산출물을 research_outputs/${TASK_SLUG}/ 에 저장 (md 넘버링 적용)
+- SOTA 탐색, 실험 가능성 검증, 합의 실험 설계까지 완료
+- 최종 요약을 반드시 출력할 것 (보고용)"
+
+log "Claude 실행 중..."
+cd "$PROJECT_DIR"
+{{CLAUDE_BIN}} --print "$PROMPT" 2>&1 | tee "$REPORT_FILE"
+EXIT_CODE=${PIPESTATUS[0]}
+
+# ── 완료 처리 및 큐 갱신 ─────────────────────────────────────────────────
+COMPLETED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+if [ $EXIT_CODE -eq 0 ]; then
+    STATUS="completed"
+    log "완료: $TASK_ID"
+else
+    STATUS="failed"
+    log "실패 (exit $EXIT_CODE): $TASK_ID"
+fi
+
+python3 -c "
+import json
+path = '$QUEUE_FILE'
+q = json.load(open(path))
+moved = None
+remaining = []
+for t in q['tasks']:
+    if t['id'] == '$TASK_ID':
+        moved = t
+    else:
+        remaining.append(t)
+if moved:
+    moved['status'] = '$STATUS'
+    moved['completed_at'] = '$COMPLETED_AT'
+    moved['report_path'] = '$REPORT_FILE'
+    q['tasks'] = remaining
+    q['history'].insert(0, moved)
+with open(path, 'w') as f:
+    json.dump(q, f, ensure_ascii=False, indent=2)
+"
+
+# ── 일별 요약 보고서 생성 ─────────────────────────────────────────────────
+SUMMARY_FILE="$LOG_DIR/${DATE}_summary.md"
+cat > "$SUMMARY_FILE" << MDEOF
+# Daily Research Report — ${DATE}
+
+**실행 시간:** $(date '+%Y-%m-%d %H:%M:%S %Z')
+**작업 ID:** ${TASK_ID}
+**주제:** ${TASK_TOPIC}
+**스킬:** ${TASK_SKILL}
+**상태:** ${STATUS}
+**상세 로그:** ${REPORT_FILE}
+**산출물 경로:** ${PROJECT_DIR}/research_outputs/${TASK_SLUG}/
+
+---
+
+$(head -100 "$REPORT_FILE" 2>/dev/null || echo "(리포트 없음)")
+MDEOF
+
+log "요약 보고서: $SUMMARY_FILE"
+log "========================================"

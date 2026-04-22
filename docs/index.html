@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 멀티에이전트 하네스</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--chief:#7c3aed;--chief-l:#ede9fe;--research:#2563eb;--research-l:#dbeafe;--dev:#16a34a;--dev-l:#dcfce7;--auto:#d97706;--auto-l:#fef3c7;--bg:#f8fafc;--card:#fff;--text:#1e293b;--sub:#64748b;--border:#e2e8f0;--code:#1e293b}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
+a{color:inherit;text-decoration:none}
+.nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:0 2rem}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+.nav-brand{font-weight:700;font-size:1.05rem;color:var(--chief);display:flex;align-items:center;gap:.4rem}
+.nav-links{display:flex;gap:.2rem}
+.nav-links a{padding:.4rem .8rem;border-radius:6px;font-size:.875rem;font-weight:500;color:var(--sub);transition:all .2s}
+.nav-links a:hover{background:#f1f5f9;color:var(--text)}
+.nav-links a.active{background:var(--chief-l);color:var(--chief)}
+.hero{background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 45%,#2563eb 100%);color:#fff;padding:5rem 2rem 4rem;text-align:center}
+.hero h1{font-size:clamp(1.8rem,5vw,3rem);font-weight:800;margin-bottom:1rem;line-height:1.2}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,#a5f3fc,#c4b5fd);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{font-size:1.1rem;opacity:.9;max-width:580px;margin:0 auto 2rem}
+.hero-btns{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:.4rem;padding:.7rem 1.6rem;border-radius:8px;font-weight:600;font-size:.9rem;cursor:pointer;transition:all .2s;border:none}
+.btn-white{background:#fff;color:var(--chief)}
+.btn-white:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.btn-outline{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.5)}
+.btn-outline:hover{background:rgba(255,255,255,.12);border-color:#fff}
+.sec{padding:3.5rem 2rem}
+.inner{max-width:1200px;margin:0 auto}
+.sec-title{font-size:1.65rem;font-weight:700;margin-bottom:.4rem}
+.sec-sub{color:var(--sub);margin-bottom:2rem;font-size:.95rem}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem}
+@media(max-width:768px){.g3{grid-template-columns:1fr}.nav-links{display:none}}
+.tcard{background:var(--card);border-radius:14px;padding:1.75rem;border:1px solid var(--border);transition:transform .2s,box-shadow .2s;position:relative;overflow:hidden}
+.tcard::before{content:'';position:absolute;top:0;left:0;right:0;height:4px}
+.tcard.c::before{background:var(--chief)}.tcard.r::before{background:var(--research)}.tcard.d::before{background:var(--dev)}
+.tcard:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.07)}
+.t-icon{font-size:2.2rem;margin-bottom:.75rem}.t-name{font-size:1.1rem;font-weight:700;margin-bottom:.6rem}.t-desc{color:var(--sub);font-size:.875rem}
+.badges{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:1rem}
+.badge{padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600}
+.bc{background:var(--chief-l);color:var(--chief)}.br{background:var(--research-l);color:var(--research)}.bd{background:var(--dev-l);color:var(--dev)}.ba{background:var(--auto-l);color:var(--auto)}
+.g6{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem}
+@media(max-width:768px){.g6{grid-template-columns:1fr 1fr}}
+.feat{background:var(--card);border-radius:10px;padding:1.25rem;border:1px solid var(--border)}
+.feat-icon{font-size:1.6rem;margin-bottom:.4rem}.feat-name{font-weight:600;font-size:.9rem;margin-bottom:.25rem}.feat-desc{color:var(--sub);font-size:.8rem;line-height:1.55}
+.qs{background:var(--card);border-radius:14px;border:1px solid var(--border);padding:2rem}
+.sr{display:flex;align-items:stretch}
+@media(max-width:768px){.sr{flex-direction:column}}
+.si{flex:1;padding:1.25rem;text-align:center;position:relative}
+.si+.si::before{content:'→';position:absolute;left:-10px;top:50%;transform:translateY(-50%);font-size:1.3rem;color:var(--sub)}
+@media(max-width:768px){.si+.si::before{content:'↓';left:50%;top:-8px;transform:translateX(-50%)}}
+.sn{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;margin:0 auto .6rem}
+.sn1{background:var(--chief-l);color:var(--chief)}.sn2{background:var(--research-l);color:var(--research)}.sn3{background:var(--dev-l);color:var(--dev)}
+.cmd{font-family:'JetBrains Mono',monospace;background:var(--code);color:#a5f3fc;padding:.4rem .9rem;border-radius:5px;font-size:.82rem;display:inline-block;margin:.4rem 0}
+.slbl{color:var(--sub);font-size:.8rem}
+.dc{height:400px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fafbfc;position:relative}
+.ctrls{display:flex;gap:.4rem;margin-top:.65rem;justify-content:flex-end}
+.cb{padding:.3rem .75rem;border:1px solid var(--border);border-radius:5px;background:var(--card);cursor:pointer;font-size:.78rem;font-weight:500;transition:background .2s}
+.cb:hover{background:#f1f5f9}
+.info-box{border-radius:10px;padding:1.1rem 1.25rem;font-size:.875rem;border:1px solid}
+.info-c{background:var(--chief-l);border-color:#c4b5fd;color:#5b21b6}
+.info-r{background:var(--research-l);border-color:#93c5fd;color:#1e40af}
+.info-d{background:var(--dev-l);border-color:#86efac;color:#166534}
+.cta{background:linear-gradient(135deg,#1e293b,#334155);color:#fff;text-align:center;padding:3.5rem 2rem;border-radius:14px}
+.cta h2{font-size:1.6rem;font-weight:700;margin-bottom:.6rem}
+.cta p{color:#94a3b8;margin-bottom:1.75rem}
+.cta-btns{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+.btn-w2{background:#fff;color:var(--text)}
+.btn-g2{border:1px solid #475569;color:#fff;background:transparent}
+.btn-g2:hover{background:#475569}
+footer{text-align:center;padding:1.75rem;color:var(--sub);font-size:.82rem;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">🤖 Harness Portable</div>
+    <div class="nav-links">
+      <a href="index.html" class="active">홈</a>
+      <a href="01_architecture.html">아키텍처</a>
+      <a href="02_install.html">설치 가이드</a>
+      <a href="03_reference.html">레퍼런스</a>
+      <a href="04_workflow.html">워크플로우</a>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <h1>Claude Code<br><em>멀티에이전트 하네스</em></h1>
+  <p>연구·개발을 자동화하는 3계층 AI 에이전트 시스템 — 어느 도메인에서도 5분 만에 세팅</p>
+  <div class="hero-btns">
+    <a href="02_install.html" class="btn btn-white">🚀 설치 시작하기 →</a>
+    <a href="01_architecture.html" class="btn btn-outline">🏗 아키텍처 보기</a>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="inner">
+    <h2 class="sec-title">시스템 한눈에 보기</h2>
+    <p class="sec-sub">Chief Orchestrator가 Research Team과 Dev Team을 순차 기동하는 3계층 구조</p>
+    <div class="g3">
+      <div class="tcard c">
+        <div class="t-icon">👑</div>
+        <div class="t-name">Chief Orchestrator</div>
+        <div class="t-desc">사용자 요청을 Research/Dev 목표로 번역하고, 팀 간 핸드오프를 감독하며 최종 보고를 전달하는 총괄 지휘관</div>
+        <div class="badges"><span class="badge bc">스킬</span><span class="badge bc">번역기</span><span class="badge bc">감시자</span></div>
+      </div>
+      <div class="tcard r">
+        <div class="t-icon">🔬</div>
+        <div class="t-name">Research Team</div>
+        <div class="t-desc">Lead·Researcher·Assistant·Clerk 4인이 SOTA 탐색, 실험 설계, 합의, 시각화를 수행하는 연구 팀</div>
+        <div class="badges"><span class="badge br">Lead</span><span class="badge br">Researcher</span><span class="badge br">Assistant</span><span class="badge br">Clerk</span></div>
+      </div>
+      <div class="tcard d">
+        <div class="t-icon">💻</div>
+        <div class="t-name">Dev Team</div>
+        <div class="t-desc">Analyzer·Developer·Reviewer 3인이 코드 분석, 구현, 리뷰를 수행하는 개발 팀</div>
+        <div class="badges"><span class="badge bd">Analyzer</span><span class="badge bd">Developer</span><span class="badge bd">Reviewer</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="inner">
+    <div style="background:var(--card);border-radius:14px;border:1px solid var(--border);padding:1.5rem">
+      <div style="font-weight:600;margin-bottom:.9rem">📊 전체 데이터 흐름</div>
+      <div class="dc" id="c1"><div class="mermaid" id="m1" style="width:100%;height:100%">
+graph LR
+    U["👤 사용자"] --> CO["👑 Chief Orchestrator"]
+    CO -->|"실험 목표"| RL["🎯 Research Lead"]
+    subgraph RT["🔬 Research Team"]
+      RL --> R["📖 Researcher"]
+      RL --> RA["🧪 Asst."]
+      R <-->|"피드백"| RA
+      RL --> CL["✏️ Clerk"]
+    end
+    RL -->|"handoffs/slug.json"| AZ
+    subgraph DT["💻 Dev Team"]
+      AZ["🔍 Analyzer"] --> DV["⚙️ Developer"]
+      DV --> RV["✅ Reviewer"]
+    end
+    RV -->|"reviewer_report"| CO
+    CO -->|"통합 보고"| U
+      </div></div>
+      <div class="ctrls">
+        <button class="cb" onclick="pz1&&(pz1.fit(),pz1.center())">화면맞춤</button>
+        <button class="cb" onclick="pz1&&pz1.zoomIn()">＋</button>
+        <button class="cb" onclick="pz1&&pz1.zoomOut()">－</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="background:#f1f5f9">
+  <div class="inner">
+    <h2 class="sec-title">주요 기능</h2>
+    <p class="sec-sub">연구·개발 자동화를 위한 핵심 기능 6가지</p>
+    <div class="g6">
+      <div class="feat"><div class="feat-icon">🧩</div><div class="feat-name">도메인 독립적</div><div class="feat-desc">위저드로 도메인 설정하면 어느 분야든 즉시 사용 가능</div></div>
+      <div class="feat"><div class="feat-icon">📚</div><div class="feat-name">NotebookLM 통합</div><div class="feat-desc">논문 할루시네이션 없는 근거 기반 분석. 4-Phase 파이프라인 자동화</div></div>
+      <div class="feat"><div class="feat-icon">🐳</div><div class="feat-name">Docker 실험 큐</div><div class="feat-desc">GPU별 experiment loader로 다중 실험 자동 스케줄링</div></div>
+      <div class="feat"><div class="feat-icon">⏰</div><div class="feat-name">자동 일일 리서치</div><div class="feat-desc">cron 08:00 자동 실행. 큐가 비면 현황 분석 후 주제 자동 생성</div></div>
+      <div class="feat"><div class="feat-icon">📱</div><div class="feat-name">모바일 알림 (ntfy)</div><div class="feat-desc">작업 완료·알림을 스마트폰으로 즉시 수신</div></div>
+      <div class="feat"><div class="feat-icon">☁️</div><div class="feat-name">Google Drive 공유</div><div class="feat-desc">rclone으로 결과물 자동 업로드, 원격 즉시 접근</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="inner">
+    <h2 class="sec-title">빠른 시작</h2>
+    <p class="sec-sub">3개의 스크립트를 순서대로 실행하면 준비 완료</p>
+    <div class="qs">
+      <div class="sr">
+        <div class="si"><div class="sn sn1">1</div><div class="cmd">bash install.sh</div><div style="font-weight:600;margin:.4rem 0 .2rem;font-size:.9rem">시스템 도구 설치</div><div class="slbl">tmux · rclone · Node.js 22+ · Chrome</div></div>
+        <div class="si"><div class="sn sn2">2</div><div class="cmd">bash setup-claude.sh</div><div style="font-weight:600;margin:.4rem 0 .2rem;font-size:.9rem">Claude Code 설치</div><div class="slbl">CLI · claude-recap · nlm · ntfy 채널</div></div>
+        <div class="si"><div class="sn sn3">3</div><div class="cmd">bash init-project.sh</div><div style="font-weight:600;margin:.4rem 0 .2rem;font-size:.9rem">프로젝트 초기화</div><div class="slbl">도메인 설정 · 에이전트 배포 · cron</div></div>
+      </div>
+    </div>
+    <div style="margin-top:1.25rem;text-align:center">
+      <a href="02_install.html" class="btn btn-white" style="background:var(--chief);color:#fff">자세한 설치 가이드 →</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="inner">
+    <h2 class="sec-title">초기화 후 프로젝트 구조</h2>
+    <p class="sec-sub">init-project.sh 실행 후 생성되는 디렉토리 구조</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+      <div style="background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.5rem">
+        <pre style="font-family:'JetBrains Mono',monospace;font-size:.8rem;line-height:1.85;color:var(--text)"><span style="color:var(--chief);font-weight:700">&lt;PROJECT_DIR&gt;/</span>
+├── 📄 CLAUDE.md           <span style="color:var(--sub)">← 하네스 운영 규칙</span>
+├── 📄 .harness.conf       <span style="color:var(--sub)">← 프로젝트 변수</span>
+├── 📁 <span style="color:var(--research)">.claude/</span>
+│   ├── 📁 agents/         <span style="color:var(--sub)">← 8개 에이전트</span>
+│   ├── 📁 skills/         <span style="color:var(--sub)">← 8개 스킬</span>
+│   └── ⚙️  settings.local.json
+├── 📁 <span style="color:var(--research)">research_outputs/</span>  <span style="color:var(--sub)">← Research 산출물</span>
+├── 📁 <span style="color:var(--dev)">dev_workspace/</span>     <span style="color:var(--sub)">← Dev 작업공간</span>
+└── 📁 <span style="color:var(--chief)">global_specs/</span>
+    ├── 📁 handoffs/       <span style="color:var(--sub)">← R→D 전달 JSON</span>
+    ├── 📁 logs/           <span style="color:var(--sub)">← 대시보드·로그</span>
+    └── 📁 system_prompts/ <span style="color:var(--sub)">← domain_guide.md</span></pre>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.9rem">
+        <div class="info-box info-c"><strong>💡 domain_guide.md</strong><br>도메인별 데이터셋·평가지표·특수성을 여기에 작성. Research Team 4인이 모두 참조함</div>
+        <div class="info-box info-r"><strong>📂 handoffs/</strong><br>Research→Dev 전달 명세 JSON. Chief가 스키마 검증 통과 후에만 Dev를 기동함</div>
+        <div class="info-box info-d"><strong>📁 dev_workspace/</strong><br>01_analyzer → 02_developer → 03_reviewer 순서로 파일 생성. 2자리 번호 prefix 필수</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="inner">
+    <div class="cta">
+      <h2>지금 바로 시작하세요</h2>
+      <p>install.sh 한 줄로 시작 — 약 10분이면 멀티에이전트 하네스 준비 완료</p>
+      <div class="cta-btns">
+        <a href="02_install.html" class="btn btn-w2">📋 설치 가이드</a>
+        <a href="01_architecture.html" class="btn btn-g2">🏗 아키텍처 상세</a>
+        <a href="04_workflow.html" class="btn btn-g2">▶ 워크플로우 예시</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Claude Code 멀티에이전트 하네스 — KorSDD 프로젝트에서 일반화된 이식 패키지</footer>
+
+<script>
+let pz1;
+mermaid.initialize({startOnLoad:false,theme:'base',themeVariables:{primaryColor:'#ede9fe',primaryTextColor:'#1e293b',primaryBorderColor:'#7c3aed',lineColor:'#94a3b8',secondaryColor:'#dbeafe',tertiaryColor:'#dcfce7',clusterBkg:'#f8fafc',clusterBorder:'#e2e8f0',fontSize:'13px'}});
+window.addEventListener('load',async()=>{
+  await mermaid.run({querySelector:'#m1'});
+  const svg=document.querySelector('#c1 svg');
+  if(svg){svg.style.width='100%';svg.style.height='100%';pz1=svgPanZoom(svg,{zoomEnabled:true,controlIconsEnabled:false,fit:true,center:true,minZoom:.08,maxZoom:15,zoomScaleSensitivity:.3})}
+});
+window.addEventListener('resize',()=>{if(pz1){pz1.resize();pz1.fit();pz1.center()}});
+</script>
+</body>
+</html>
